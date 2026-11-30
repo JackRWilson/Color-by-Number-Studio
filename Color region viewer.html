@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Color region viewer</title>
+<style>
+:root{--bg:#f3f1ee;--panel:#ffffff;--ink:#1d1f23;--mute:#6b6f76;--line:#d9d6d0;--accent:#2f5d8a;--mark:#ff00d4;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17191c;--panel:#202327;--ink:#eceae6;--mute:#9a9ea5;--line:#34383e;--accent:#7fb0e0}}
+:root[data-theme="dark"]{--bg:#17191c;--panel:#202327;--ink:#eceae6;--mute:#9a9ea5;--line:#34383e;--accent:#7fb0e0}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.4 "Avenir Next","Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column}
+header{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+h1{font-size:16px;margin:0 6px 0 0;font-weight:700}
+label{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:13px}
+input[type=range]{width:110px;accent-color:var(--accent)}
+button,.btn{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 11px;cursor:pointer}
+button:hover,.btn:hover{border-color:var(--accent)}
+button:focus-visible,.btn:focus-within,.sw:focus-visible,canvas:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn input{position:absolute;opacity:0;width:1px;height:1px}
+select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px}
+main{flex:1;min-height:0;display:grid;grid-template-columns:1fr 300px}
+#stage{overflow:auto;padding:14px;display:flex;align-items:flex-start;justify-content:center;min-height:0}
+#drop{width:100%;max-width:520px;margin:12vh auto;border:2px dashed var(--line);border-radius:10px;padding:36px 20px;text-align:center;color:var(--mute)}
+#drop.over{border-color:var(--accent);color:var(--ink)}
+canvas{max-width:none;image-rendering:pixelated;cursor:crosshair;box-shadow:0 0 0 1px var(--line);display:none}
+aside{border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+#info{padding:10px 12px;border-bottom:1px solid var(--line);color:var(--mute);font-size:13px}
+#pal{overflow:auto;padding:8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;align-content:start;flex:1}
+.sw{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:6px;padding:4px;background:var(--bg);cursor:pointer;text-align:left;color:var(--ink)}
+.sw.on{border-color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
+.chip{width:34px;height:34px;border-radius:4px;flex:none;box-shadow:inset 0 0 0 1px rgba(128,128,128,.4);display:grid;place-items:center;font-weight:700;font-size:12px}
+.sw small{display:block;color:var(--mute);font-size:11px}
+.sw b{font-size:12px;font-weight:600}
+@media (max-width:760px){main{grid-template-columns:1fr;grid-template-rows:1fr 240px}aside{border-left:0;border-top:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Color region viewer</h1>
+  <label class="btn">Choose image<input type="file" id="file" accept="image/*"></label>
+  <label>Merge similar <input type="range" id="tol" min="0" max="40" value="6"><span id="tolv">6</span></label>
+  <label>Ignore specks <input type="range" id="min" min="0" max="20" value="2"><span id="minv">0.02%</span></label>
+  <label>Show <select id="mode"><option value="dim">Dim everything else</option><option value="mark">Paint selection magenta</option></select></label>
+  <label>Zoom <input type="range" id="zoom" min="25" max="300" value="100"><span id="zoomv">fit</span></label>
+  <button id="clear">Clear selection</button>
+</header>
+<main>
+  <div id="stage">
+    <div id="drop">Drop an image here or use Choose image.<br>Every distinct color becomes a swatch; click a swatch or a spot on the image to highlight all matching regions.</div>
+    <canvas id="cv" tabindex="0" aria-label="Image. Click to select the color under the pointer."></canvas>
+  </div>
+  <aside>
+    <div id="info">No image loaded.</div>
+    <div id="pal"></div>
+  </aside>
+</main>
+<script>
+(function(){
+var cv=document.getElementById('cv'),ctx=cv.getContext('2d',{willReadFrequently:true});
+var pal=document.getElementById('pal'),info=document.getElementById('info'),stage=document.getElementById('stage'),drop=document.getElementById('drop');
+var W=0,H=0,orig=null,keys=null,labels=null,clusters=[],sel=new Set(),img=null,MAXD=2400;
+var MAX_FIT=true;
+
+function hex(c){return '#'+[c.r,c.g,c.b].map(function(v){return v.toString(16).padStart(2,'0')}).join('')}
+function lum(c){return (0.299*c.r+0.587*c.g+0.114*c.b)}
+function d2(a,b){var x=a.r-b.r,y=a.g-b.g,z=a.b-b.b;return x*x+y*y+z*z}
+
+function load(file){
+  if(!file||!file.type.startsWith('image/'))return;
+  var url=URL.createObjectURL(file),im=new Image();
+  im.onload=function(){img=im;sel.clear();analyze();URL.revokeObjectURL(url)};
+  im.src=url;
+}
+
+function analyze(){
+  if(!img)return;
+  var s=Math.min(1,MAXD/Math.max(img.naturalWidth,img.naturalHeight));
+  W=Math.round(img.naturalWidth*s);H=Math.round(img.naturalHeight*s);
+  cv.width=W;cv.height=H;ctx.imageSmoothingEnabled=false;ctx.drawImage(img,0,0,W,H);
+  orig=ctx.getImageData(0,0,W,H);
+  var d=orig.data,n=W*H;keys=new Int32Array(n);
+  var counts=new Map();
+  for(var i=0;i<n;i++){var k=(d[i*4]<<16)|(d[i*4+1]<<8)|d[i*4+2];keys[i]=k;counts.set(k,(counts.get(k)||0)+1)}
+  cluster(counts);
+  drop.style.display='none';cv.style.display='block';applyZoom();
+  render();buildPalette();
+}
+
+function cluster(counts){
+  var tol=+document.getElementById('tol').value,tol2=tol*tol;
+  var minPx=Math.floor(W*H*(+document.getElementById('min').value)/10000);
+  var ents=Array.from(counts.entries()).sort(function(a,b){return b[1]-a[1]});
+  var cs=[],map=new Map();
+  ents.forEach(function(e){
+    var k=e[0],c={r:k>>16&255,g:k>>8&255,b:k&255},best=-1,bd=Infinity;
+    if(tol>0){for(var j=0;j<cs.length;j++){var dd=d2(c,cs[j]);if(dd<=tol2&&dd<bd){bd=dd;best=j}}}
+    if(best<0){c.count=0;cs.push(c);best=cs.length-1}
+    map.set(k,best);
+  });
+  // fold specks into nearest larger cluster
+  var tot=new Array(cs.length).fill(0);
+  ents.forEach(function(e){tot[map.get(e[0])]+=e[1]});
+  var big=[];for(var j=0;j<cs.length;j++){if(tot[j]>=minPx)big.push(j)}
+  if(!big.length)big=[tot.indexOf(Math.max.apply(null,tot))];
+  var isBig=new Set(big),remap=new Map();
+  big.forEach(function(j,i){remap.set(j,i)});
+  var out=big.map(function(j){return {r:cs[j].r,g:cs[j].g,b:cs[j].b,count:0}});
+  var fin=new Map();
+  ents.forEach(function(e){
+    var j=map.get(e[0]),t;
+    if(isBig.has(j)){t=remap.get(j)}
+    else{var c=cs[j],bd=Infinity;t=0;for(var m=0;m<out.length;m++){var dd=d2(c,out[m]);if(dd<bd){bd=dd;t=m}}}
+    fin.set(e[0],t);
+  });
+  labels=new Uint16Array(W*H);
+  for(var i=0;i<keys.length;i++){var t=fin.get(keys[i]);labels[i]=t;out[t].count++}
+  out.sort(function(a,b){return b.count-a.count});
+  // re-index after sort
+  var order=out.map(function(c){return c}),idx=new Map();
+  // rebuild index mapping by matching object identity before sort
+  clusters=order;
+  var old=big.map(function(j,i){return i});
+  // simpler: recompute labels via nearest exact match of cluster color
+  var byKey=new Map();clusters.forEach(function(c,i){byKey.set((c.r<<16)|(c.g<<8)|c.b,i)});
+  var lut=new Uint16Array(out.length);
+  // out was sorted in place; build lut from pre-sort indices
+  var pre=big.map(function(j){return (cs[j].r<<16)|(cs[j].g<<8)|cs[j].b});
+  pre.forEach(function(k,i){lut[i]=byKey.get(k)});
+  for(var i=0;i<labels.length;i++)labels[i]=lut[labels[i]];
+  sel.clear();
+}
+
+function render(){
+  if(!orig)return;
+  var o=ctx.createImageData(W,H),s=orig.data,p=o.data,n=W*H;
+  var dark=matchMedia('(prefers-color-scheme: dark)').matches&&document.documentElement.dataset.theme!=='light';
+  var bg=dark?26:236,mode=document.getElementById('mode').value,any=sel.size>0;
+  var on=new Uint8Array(clusters.length);sel.forEach(function(i){on[i]=1});
+  for(var i=0;i<n;i++){
+    var q=i*4,r=s[q],g=s[q+1],b=s[q+2];
+    if(any){
+      if(on[labels[i]]){if(mode==='mark'){r=255;g=0;b=212}}
+      else if(mode==='dim'){r=r*.18+bg*.82;g=g*.18+bg*.82;b=b*.18+bg*.82}
+      else{var l=0.3*r+0.59*g+0.11*b;r=g=b=l*.6+bg*.4}
+    }
+    p[q]=r;p[q+1]=g;p[q+2]=b;p[q+3]=255;
+  }
+  ctx.putImageData(o,0,0);
+  updateInfo();
+  document.querySelectorAll('.sw').forEach(function(el){el.classList.toggle('on',sel.has(+el.dataset.i))});
+}
+
+function buildPalette(){
+  var n=W*H;pal.innerHTML='';
+  clusters.forEach(function(c,i){
+    var b=document.createElement('button');b.className='sw';b.dataset.i=i;
+    b.innerHTML='<span class="chip" style="background:'+hex(c)+';color:'+(lum(c)>140?'#000':'#fff')+'">'+(i+1)+'</span><span><b>'+hex(c).toUpperCase()+'</b><small>'+(c.count/n*100).toFixed(2)+'% of image</small></span>';
+    b.onclick=function(e){pick(i,e.shiftKey||e.metaKey||e.ctrlKey)};
+    pal.appendChild(b);
+  });
+}
+
+function pick(i,add){
+  if(add){sel.has(i)?sel.delete(i):sel.add(i)}
+  else if(sel.size===1&&sel.has(i)){sel.clear()}
+  else{sel.clear();sel.add(i)}
+  render();
+}
+
+function updateInfo(){
+  var t=clusters.length+' colors found in a '+W+' × '+H+' image.';
+  if(sel.size){var px=0;sel.forEach(function(i){px+=clusters[i].count});t+=' Selected: '+Array.from(sel).map(function(i){return '#'+(i+1)}).join(', ')+' ('+(px/(W*H)*100).toFixed(2)+'%).'}
+  else t+=' Click a swatch or the image. Shift-click adds more colors.';
+  info.textContent=t;
+}
+
+function applyZoom(){
+  var z=+document.getElementById('zoom').value;
+  document.getElementById('zoomv').textContent=z===100?'fit':z+'%';
+  var avail=stage.clientWidth-28;
+  var base=Math.min(avail,W);
+  cv.style.width=(base*z/100)+'px';cv.style.height='auto';
+}
+
+cv.addEventListener('click',function(e){
+  var r=cv.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*W),y=Math.floor((e.clientY-r.top)/r.height*H);
+  if(x<0||y<0||x>=W||y>=H)return;
+  pick(labels[y*W+x],e.shiftKey||e.metaKey||e.ctrlKey);
+  var el=pal.querySelector('.sw.on');if(el)el.scrollIntoView({block:'nearest'});
+});
+
+document.getElementById('file').onchange=function(e){load(e.target.files[0])};
+document.getElementById('clear').onclick=function(){sel.clear();render()};
+document.getElementById('mode').onchange=render;
+document.getElementById('zoom').oninput=applyZoom;
+['tol','min'].forEach(function(id){
+  var el=document.getElementById(id);
+  el.oninput=function(){
+    document.getElementById('tolv').textContent=document.getElementById('tol').value;
+    document.getElementById('minv').textContent=(document.getElementById('min').value/100).toFixed(2)+'%';
+  };
+  el.onchange=function(){if(img)analyze()};
+});
+window.addEventListener('resize',function(){if(img)applyZoom()});
+['dragenter','dragover'].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault();drop.classList.add('over')})});
+['dragleave','drop'].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault();drop.classList.remove('over')})});
+document.addEventListener('drop',function(e){load(e.dataTransfer.files[0])});
+})();
+</script>
+</body>
+</html>
