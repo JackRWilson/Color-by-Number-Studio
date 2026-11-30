@@ -342,15 +342,15 @@
       <label class="btn">1. Painted image<input type="file" id="fImg" accept="image/*"></label>
       <label class="btn">2. Template<input type="file" id="fTpl" accept="image/*"></label>
       <button id="redo" title="Discard manual number edits and re-read the template">Re-detect
-        numbers</button><label>Max # <input type="number" id="maxn" min="1" max="99" value="20"
+        numbers</button><label>Max # <input type="number" id="maxn" min="1" max="99" value="24"
           style="width:58px;padding:4px"></label>
       <label>Merge similar <input type="range" id="tol" min="0" max="40" value="6"><span id="tolv">6</span></label>
       <label>Ignore specks <input type="range" id="min" min="0" max="20" value="20"><span id="minv">0.20%</span></label>
       <label>Clean specks (px) <input type="range" id="clean" min="0" max="600" value="80"><span
           id="cleanv">80</span></label>
       <label>Show <select id="mode">
-          <option value="mark">Magenta</option>
           <option value="dim">Dim others</option>
+          <option value="mark" selected>Magenta</option>
         </select></label>
       <label><input type="checkbox" id="showNum"> Numbers</label>
       <label>Paints/mix <select id="kmax">
@@ -425,24 +425,24 @@
       function d2(a, b) { var x = a.r - b.r, y = a.g - b.g, z = a.b - b.b; return x * x + y * y + z * z }
       /* ---------- loading ---------- */
       function loadImg(file, cb) { if (!file) return; var u = URL.createObjectURL(file), im = new Image(); im.onload = function () { cb(im, file); URL.revokeObjectURL(u) }; im.src = u }
-      $('fImg').onchange = function (e) { loadImg(e.target.files[0], function (im, f) { img = im; skey = 'pbn:' + f.name + ':' + im.naturalWidth; try { store = JSON.parse(localStorage.getItem(skey) || '{}') } catch (x) { store = {} } analyze() }) };
-      $('fTpl').onchange = function (e) { loadImg(e.target.files[0], function (im) { tplImg = im; if (labels) { drawTpl(); autoNumber(false) } }) };
+      $('fImg').onchange = function (e) { loadImg(e.target.files[0], function (im, f) { img = im; skey = 'pbn:' + f.name + ':' + im.naturalWidth; try { store = JSON.parse(localStorage.getItem(skey) || '{}') } catch (x) { store = {} } analyze(true) }) };
+      $('fTpl').onchange = function (e) { loadImg(e.target.files[0], function (im) { tplImg = im; if (img) analyze(true) }) };
       function drawTpl() { if (!W || !tplImg) return; tcv.width = W; tcv.height = H; var c = tcv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); c.imageSmoothingQuality = 'high'; c.drawImage(tplImg, 0, 0, W, H); tcv.style.display = $('showNum').checked ? 'block' : 'none' }
       $('showNum').onchange = function () { tcv.style.display = $('showNum').checked && tplImg ? 'block' : 'none' };
-      function analyze() {
+      function analyze(fresh) {
         if (!img) return;
         var s = Math.min(1, MAXD / Math.max(img.naturalWidth, img.naturalHeight));
         W = Math.round(img.naturalWidth * s); H = Math.round(img.naturalHeight * s); cv.width = W; cv.height = H;
         ctx.imageSmoothingEnabled = false; ctx.drawImage(img, 0, 0, W, H); orig = ctx.getImageData(0, 0, W, H);
         stage.style.width = W + 'px'; stage.style.height = H + 'px';
         cluster(); despeck(); finish(); drawTpl(); $('hint').style.display = 'none';
-        if (tplImg) autoNumber(false);
+        if (tplImg) autoNumber(!!fresh);
         resetView(); build(); render(); mixAll()
       }
       function cluster() {
         var d = orig.data, n = W * H, keys = new Int32Array(n), counts = new Map();
         for (var i = 0; i < n; i++) { var k = (d[i * 4] << 16) | (d[i * 4 + 1] << 8) | d[i * 4 + 2]; keys[i] = k; counts.set(k, (counts.get(k) || 0) + 1) }
-        var tol = +$('tol').value, tol2 = tol * tol, minPx = Math.floor(n * (+$('min').value) / 10000);
+        var tol = +$('tol').value, tol2 = tol * tol, minPx = Math.floor(n * (+$('min').value) / 10000); if (tplImg) minPx = Math.min(minPx, Math.floor(n * .00003));
         var ents = Array.from(counts.entries()).sort(function (a, b) { return b[1] - a[1] }), cs = [], map = new Map(), tot = [];
         ents.forEach(function (e) {
           var k = e[0], c = { r: k >> 16 & 255, g: k >> 8 & 255, b: k & 255 }, best = -1, bd = 1e18;
@@ -511,34 +511,62 @@
       }
       function fdist(a, b) { var s = 0; for (var i = 0; i < 1120; i++)s += Math.abs(a[i] - b[i]); return s / 1120 }
       function nearest(f, set) { var bd = 9, bg = ''; set.forEach(function (e) { var d = fdist(f, e.f); if (d < bd) { bd = d; bg = e.d } }); return { d: bg, s: bd } }
+      function reindex(vt) {
+        var cnt = new Array(clusters.length).fill(0), i; for (i = 0; i < labels.length; i++)cnt[labels[i]]++;
+        var order = []; clusters.forEach(function (c, k) { if (cnt[k] > 0) { c.count = cnt[k]; order.push(k) } });
+        order.sort(function (a, b) { return clusters[b].count - clusters[a].count });
+        var lut = new Uint16Array(clusters.length); order.forEach(function (o, k) { lut[o] = k });
+        for (i = 0; i < labels.length; i++)labels[i] = lut[labels[i]];
+        var nv = order.map(function (o) { return vt[o] }); clusters = order.map(function (o) { return clusters[o] }); sel.clear(); return nv
+      }
       function autoNumber(reset) {
         if (!tplImg || !labels) return;
-        var t = tcv.getContext('2d').getImageData(0, 0, W, H).data, n = W * H, r = 3, cand = new Uint8Array(n), x, y;
-        /* template-black pixels that sit well inside one painted region (so border lines drop out) */
-        for (y = r; y < H - r; y++)for (x = r; x < W - r; x++) {
-          var i = y * W + x, q = i * 4; if ((t[q] + t[q + 1] + t[q + 2]) / 3 >= 128) continue;
-          var L = labels[i]; if (labels[i - r] === L && labels[i + r] === L && labels[i - r * W] === L && labels[i + r * W] === L) cand[i] = 1
-        }
-        var seen = new Uint8Array(n), st = new Int32Array(n), blobs = [];
-        for (var s = 0; s < n; s++) {
-          if (!cand[s] || seen[s]) continue; var sp = 0, pix = [], x0 = W, y0 = H, x1 = 0, y1 = 0; st[sp++] = s; seen[s] = 1;
-          while (sp) {
-            var p = st[--sp]; pix.push(p); var px = p % W, py = Math.floor(p / W); if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
-            for (var dy = -1; dy <= 1; dy++)for (var dx = -1; dx <= 1; dx++) { var xx = px + dx, yy = py + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; var pp = yy * W + xx; if (cand[pp] && !seen[pp]) { seen[pp] = 1; st[sp++] = pp } }
+        var t = tcv.getContext('2d').getImageData(0, 0, W, H).data, n = W * H, r = 3, x, y, i, blk = new Uint8Array(n), free = new Uint8Array(n), st = new Int32Array(n);
+        for (i = 0; i < n; i++)if (t[i * 4] + t[i * 4 + 1] + t[i * 4 + 2] < 384) blk[i] = 1;
+        /* free = template-black pixels that are NOT on a border between two painted regions (frees digits that touch lines) */
+        for (y = r; y < H - r; y++)for (x = r; x < W - r; x++) { i = y * W + x; if (!blk[i]) continue; var L0 = labels[i]; if (labels[i - r] === L0 && labels[i + r] === L0 && labels[i - r * W] === L0 && labels[i + r * W] === L0) free[i] = 1 }
+        function comps(mask, src) {
+          var seen = new Uint8Array(n), out = [];
+          for (var s = 0; s < n; s++) {
+            if (!mask[s] || seen[s]) continue; var sp = 0, x0 = W, y0 = H, x1 = 0, y1 = 0, pix = []; st[sp++] = s; seen[s] = 1;
+            while (sp) {
+              var p = st[--sp], px = p % W, py = (p / W) | 0; pix.push(p); if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
+              for (var dy = -1; dy <= 1; dy++)for (var dx = -1; dx <= 1; dx++) { var xx = px + dx, yy = py + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; var pp = yy * W + xx; if (mask[pp] && !seen[pp]) { seen[pp] = 1; st[sp++] = pp } }
+            }
+            if (pix.length >= 20 && pix.length < 20000) out.push({ pix: pix, x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, src: src })
           }
-          if (pix.length >= 20) blobs.push({ pix: pix, x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, L: labels[s] })
+          return out
         }
-        /* digits are the most common blob height */
-        var hist = new Array(320).fill(0); blobs.forEach(function (b) { if (b.h >= 10 && b.h < 300) hist[b.h]++ });
+        /* A = whole black blobs in the template (clean, isolated digits). B = blobs left after cutting out border lines. */
+        var A = comps(blk, 'A'), B = comps(free, 'B');
+        var hist = new Array(320).fill(0); A.concat(B).forEach(function (b) { if (b.h >= 10 && b.h < 300) hist[b.h]++ });
         var dh = 0, bs = 0; for (var h = 10; h < 298; h++) { var s2 = hist[h - 2] + hist[h - 1] + hist[h] + hist[h + 1] + hist[h + 2]; if (s2 > bs) { bs = s2; dh = h } }
         if (!dh) { note = ['No digits found in the template.']; render(); return }
-        blobs = blobs.filter(function (b) { return b.h >= .7 * dh && b.h <= 1.35 * dh && b.w <= b.h });
-        blobs.forEach(function (b) { var m = new Uint8Array(b.w * b.h); b.pix.forEach(function (p) { m[(Math.floor(p / W) - b.y) * b.w + (p % W - b.x)] = 1 }); b.f = feat(m, b.w, b.h); b.pix = null });
+        var okSize = function (b) { return b.h >= .7 * dh && b.h <= 1.35 * dh && b.w <= 1.05 * b.h };
+        A = A.filter(okSize);
+        B = B.filter(okSize).filter(function (b) { var cx = b.x + b.w / 2, cy = b.y + b.h / 2; return !A.some(function (a) { return cx >= a.x - 2 && cx <= a.x + a.w + 2 && cy >= a.y - 2 && cy <= a.y + a.h + 2 }) });
+        var blobs = A.concat(B);
+        /* which painted region is each digit in: most common painted label on the white pixels around it */
+        blobs.forEach(function (b) {
+          var cnt = {}, bl = -1, bn = 0, m = 5, xa = Math.max(0, b.x - m), xb = Math.min(W - 1, b.x + b.w + m), ya = Math.max(0, b.y - m), yb = Math.min(H - 1, b.y + b.h + m);
+          for (var yy = ya; yy <= yb; yy++)for (var xx = xa; xx <= xb; xx++) { var k = yy * W + xx; if (blk[k]) continue; var l = labels[k]; cnt[l] = (cnt[l] || 0) + 1; if (cnt[l] > bn) { bn = cnt[l]; bl = l } }
+          b.L = bl; var mk = new Uint8Array(b.w * b.h); b.pix.forEach(function (p) { mk[((p / W | 0) - b.y) * b.w + (p % W - b.x)] = 1 }); b.fill = b.pix.length / (b.w * b.h); b.f = feat(mk, b.w, b.h); b.pix = null
+        });
         if (!FONT_T) fontTemplates();
-        var ex = []; blobs.forEach(function (b) { var rr = nearest(b.f, FONT_T); if (rr.s < .1 && ex.length < 150) ex.push({ d: rr.d, f: b.f }) });
-        var all = FONT_T.concat(ex);
-        blobs.forEach(function (b) { var rr = nearest(b.f, all); b.d = rr.d; b.s = rr.s });
-        var gl = blobs.filter(function (b) { return b.s < .17 }).sort(function (a, b) { return a.x - b.x });
+        /* learn this template's own digit shapes: start from Arial, then average the clean digits that match each one */
+        var tpl = FONT_T.slice(), A2 = blobs.filter(function (b) { return b.src === 'A' });
+        for (var it = 0; it < 3; it++) {
+          var sum = {}, cn2 = {};
+          A2.forEach(function (b) { var rr = nearest(b.f, tpl); if (rr.s > .3) return; var sm = sum[rr.d] || (sum[rr.d] = new Float32Array(1120)); for (var k = 0; k < 1120; k++)sm[k] += b.f[k]; cn2[rr.d] = (cn2[rr.d] || 0) + 1 });
+          tpl = FONT_T.filter(function (e) { return !cn2[e.d] || cn2[e.d] < 3 }).concat(Object.keys(sum).filter(function (d) { return cn2[d] >= 3 }).map(function (d) { var f = new Float32Array(1120); for (var k = 0; k < 1120; k++)f[k] = sum[d][k] / cn2[d]; return { d: d, f: f } }))
+        }
+        var all = tpl.concat(FONT_T);
+        blobs.forEach(function (b) {
+          var rr = nearest(b.f, all); b.d = rr.d; b.s = rr.s;
+          if (b.src === 'A' && b.w / b.h < .48 && b.fill > .3 && b.fill < .85) { b.d = '1'; b.s = .04 }
+          b.ok = b.s < (b.src === 'A' ? .2 : .16) && b.L >= 0
+        });
+        var gl = blobs.filter(function (b) { return b.ok }).sort(function (a, b) { return a.x - b.x });
         var maxn = +$('maxn').value || 19, votes = clusters.map(function () { return {} }), used = new Set();
         gl.forEach(function (a, i) {
           if (used.has(i)) return; used.add(i); var txt = a.d, pj = -1, bg = 1e9;
@@ -547,8 +575,18 @@
             if (a.d !== '0' && gap >= -2 && Math.abs(a.h - b.h) <= .15 * a.h && Math.abs(a.y - b.y) <= .2 * a.h && gap < bg && v2 >= 1 && v2 <= maxn) { bg = gap; pj = j }
           }
           if (pj >= 0) { used.add(pj); txt += gl[pj].d }
-          var v = +txt; if (v < 1 || v > maxn) return; votes[a.L][v] = (votes[a.L][v] || 0) + (1 - a.s / .17)
+          var v = +txt; if (v < 1 || v > maxn) return; votes[a.L][v] = (votes[a.L][v] || 0) + Math.max(.1, 1 - a.s / .2)
         });
+        /* a color is real if it is big enough OR a printed number sits in it; everything else folds into the nearest real color */
+        var minPx = Math.floor(n * (+$('min').value) / 10000), keep = clusters.map(function (c, k) { var tw = 0; for (var q in votes[k]) tw += votes[k][q]; return c.count >= minPx || tw >= .5 });
+        if (keep.indexOf(true) < 0) keep[0] = true;
+        var rescued = 0; clusters.forEach(function (c, k) { if (c.count < minPx && keep[k]) rescued++ });
+        var mp = clusters.map(function (c, k) { if (keep[k]) return k; var bd = 1e18, bj = 0; clusters.forEach(function (o, j) { if (keep[j]) { var dd = d2(c, o); if (dd < bd) { bd = dd; bj = j } } }); return bj });
+        if (mp.some(function (m, k) { return m !== k })) {
+          for (i = 0; i < n; i++)labels[i] = mp[labels[i]];
+          var nv = clusters.map(function () { return {} }); votes.forEach(function (vs, k) { for (var q in vs) nv[mp[k]][q] = (nv[mp[k]][q] || 0) + vs[q] });
+          despeck(); votes = reindex(nv)
+        }
         /* unique assignment: strongest (color, number) pairs first; each number and each color used once */
         clusters.forEach(function (c) { if (reset) c.man = false; if (!c.man) c.num = 0 });
         var usedN = new Set(), doneC = new Set(), pairs = [];
@@ -563,6 +601,8 @@
         lines.unshift('Auto-numbered ' + (clusters.length - un.length) + ' of ' + clusters.length + ' colors');
         if (miss.length) lines.push('Missing numbers: <b>' + miss.join(', ') + '</b> (they must exist, since #' + maxDet + ' was found)');
         if (un.length) lines.push(un.length + ' color' + (un.length > 1 ? 's' : '') + ' without a number' + (miss.length === un.length ? ': type the missing numbers in by hand' : ' (specks or outline lines?)'));
+        if (rescued) lines.push('Kept ' + rescued + ' small color' + (rescued > 1 ? 's' : '') + ' because a number was found in ' + (rescued > 1 ? 'them' : 'it'));
+        lines.push('Digits read: ' + gl.length + ' of ' + blobs.length + ' candidates');
         note = lines;
         save(); build(); render()
       }
@@ -677,8 +717,8 @@
         })
       };
       $('resetOpt').onclick = function () {
-        var d = { tol: 6, min: 20, clean: 80, maxn: 19, kmax: 3 }; for (var k in d) $(k).value = d[k];
-        $('mode').value = 'dim'; $('showNum').checked = false; tcv.style.display = 'none'; $('tolv').textContent = '6'; $('minv').textContent = '0.20%'; $('cleanv').textContent = '80'; if (img) analyze()
+        var d = { tol: 6, min: 20, clean: 80, maxn: 24, kmax: 3 }; for (var k in d) $(k).value = d[k];
+        $('mode').value = 'mark'; $('showNum').checked = false; tcv.style.display = 'none'; $('tolv').textContent = '6'; $('minv').textContent = '0.20%'; $('cleanv').textContent = '80'; if (img) analyze()
       };
       ['tol', 'min', 'clean'].forEach(function (id) {
         var el = $(id);
