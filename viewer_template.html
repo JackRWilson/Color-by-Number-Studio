@@ -1,0 +1,93 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Colour-by-number highlighter</title>
+<style>
+ body{margin:0;font:14px system-ui,sans-serif;background:#222;color:#eee;display:flex;height:100vh}
+ #side{width:210px;padding:10px;background:#2d2d2d;overflow:auto;flex:none}
+ #grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:8px 0}
+ button{background:#444;color:#eee;border:1px solid #666;border-radius:4px;padding:6px 0;cursor:pointer}
+ button.on{background:#f5c400;color:#000;font-weight:700} button.zero{opacity:.35}
+ #view{flex:1;overflow:hidden;position:relative;cursor:grab} #stage{position:absolute;transform-origin:0 0}
+ canvas{position:absolute;left:0;top:0} label{display:block;margin:4px 0} small{color:#aaa}
+ #big{font-size:40px;font-weight:700;text-align:center;color:#f5c400;min-height:48px}
+</style></head><body>
+<div id="side">
+ <div id="big">–</div>
+ <small>Type a number (1–19) or click a button. Esc clears.</small>
+ <div id="grid"></div>
+ <label><input type="checkbox" id="optRegion" checked> highlight region</label>
+ <label><input type="checkbox" id="optBox" checked> circle the number</label>
+ <label><input type="checkbox" id="optDim"> dim everything else</label>
+ <p id="info"><small>Click the picture to see which number a region has. Shift+click a region to correct its number
+ (saved in this browser). Wheel = zoom, drag = pan.</small></p>
+ <button id="reset" style="width:100%">Reset view</button>
+ <button id="clearFix" style="width:100%;margin-top:6px">Clear my corrections</button>
+</div>
+<div id="view"><div id="stage"><canvas id="base"></canvas><canvas id="over"></canvas></div></div>
+<script>
+const DATA=__DATA__, KEY="cbn-fixes-__KEY__";
+let fixes={}; try{fixes=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
+const W=DATA.width,H=DATA.height, base=document.getElementById("base"), over=document.getElementById("over");
+for(const c of [base,over]){c.width=W;c.height=H}
+const stage=document.getElementById("stage"), view=document.getElementById("view");
+let ids=null, current=0, typed="", typedTimer=null, scale=1, tx=0, ty=0;
+const regionValue=()=>Object.assign({},DATA.region_values,fixes);
+function load(src){return new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.src="data:image/png;base64,"+src})}
+Promise.all([load("__IMG__"),load("__IDS__")]).then(([img,idimg])=>{
+  base.getContext("2d").drawImage(img,0,0);
+  const t=document.createElement("canvas");t.width=W;t.height=H;const g=t.getContext("2d");g.drawImage(idimg,0,0);
+  const d=g.getImageData(0,0,W,H).data; ids=new Uint16Array(W*H);
+  for(let i=0;i<W*H;i++)ids[i]=(d[i*4]<<8)|d[i*4+1];
+  resetView(); buildGrid(); draw();
+});
+function resetView(){scale=Math.min(view.clientWidth/W,view.clientHeight/H);tx=(view.clientWidth-W*scale)/2;ty=0;applyT()}
+function applyT(){stage.style.transform=`translate(${tx}px,${ty}px) scale(${scale})`}
+function counts(){const c={};for(const v of Object.values(regionValue()))c[v]=(c[v]||0)+1;return c}
+function buildGrid(){const gr=document.getElementById("grid");gr.innerHTML="";const c=counts();
+  for(let n=1;n<=19;n++){const b=document.createElement("button");b.textContent=n;b.title=(c[n]||0)+" regions";
+    if(!c[n])b.className="zero";if(n===current)b.classList.add("on");b.onclick=()=>select(n);gr.appendChild(b)}}
+function select(n){current=n;document.getElementById("big").textContent=n||"–";buildGrid();draw()}
+function draw(){
+  const ctx=over.getContext("2d");ctx.clearRect(0,0,W,H);if(!ids||!current)return;
+  const rv=regionValue(), optR=optRegion.checked, optB=optBox.checked, optD=optDim.checked;
+  if(optR||optD){
+    const img=ctx.createImageData(W,H),o=img.data;
+    for(let i=0;i<W*H;i++){const id=ids[i], hit=id&&rv[id]===current;
+      if(hit&&optR){o[i*4]=255;o[i*4+1]=40;o[i*4+2]=200;o[i*4+3]=120}
+      else if(optD&&!hit){o[i*4]=255;o[i*4+1]=255;o[i*4+2]=255;o[i*4+3]=170}}
+    ctx.putImageData(img,0,0);
+  }
+  if(optB){ctx.lineWidth=5;ctx.strokeStyle="#e60000";
+    const seen=new Set();
+    for(const n of DATA.numbers){const v=rv[n.region]!==undefined?rv[n.region]:n.value; if(v!==current)continue;
+      const cx=(n.x0+n.x1)/2,cy=(n.y0+n.y1)/2,r=Math.max(n.x1-n.x0,n.y1-n.y0)*0.75+8;
+      ctx.beginPath();ctx.arc(cx,cy,r,0,7);ctx.stroke()}}
+}
+optRegion.onchange=optBox.onchange=optDim.onchange=draw;
+addEventListener("keydown",e=>{
+  if(e.key==="Escape"){typed="";select(0);return}
+  if(/^[0-9]$/.test(e.key)){clearTimeout(typedTimer);typed+=e.key;if(typed.length>2)typed=e.key;
+    const n=parseInt(typed,10);
+    if(n>=1&&n<=19){select(n);
+      if(typed.length===1&&n<=1)typedTimer=setTimeout(()=>{typed=""},900); else if(typed.length===1)typedTimer=setTimeout(()=>{typed=""},0); else typed=""}
+    else typed=""}});
+// pan / zoom / click
+let drag=null,moved=false;
+view.onmousedown=e=>{drag={x:e.clientX-tx,y:e.clientY-ty};moved=false;view.style.cursor="grabbing"};
+addEventListener("mouseup",e=>{view.style.cursor="grab";
+  if(drag&&!moved&&e.target.closest("#view"))clickAt(e);drag=null});
+addEventListener("mousemove",e=>{if(!drag)return;if(Math.abs(e.clientX-tx-drag.x)>3||Math.abs(e.clientY-ty-drag.y)>3)moved=true;tx=e.clientX-drag.x;ty=e.clientY-drag.y;applyT()});
+view.onwheel=e=>{e.preventDefault();const r=view.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
+  const k=e.deltaY<0?1.2:1/1.2, ns=Math.min(Math.max(scale*k,0.1),8);
+  tx=mx-(mx-tx)*ns/scale;ty=my-(my-ty)*ns/scale;scale=ns;applyT()};
+document.getElementById("reset").onclick=resetView;
+document.getElementById("clearFix").onclick=()=>{fixes={};localStorage.removeItem(KEY);buildGrid();draw()};
+function clickAt(e){
+  const r=view.getBoundingClientRect(),x=Math.floor((e.clientX-r.left-tx)/scale),y=Math.floor((e.clientY-r.top-ty)/scale);
+  if(x<0||y<0||x>=W||y>=H||!ids)return;
+  const id=ids[y*W+x], info=document.getElementById("info");
+  if(!id){info.innerHTML="<small>No region here (border line, or a region I couldn't read). Shift+click the white area to label it.</small>";return}
+  const v=regionValue()[id];
+  if(e.shiftKey){const a=prompt("Number for this region (1–19, blank to remove):",v||"");if(a===null)return;
+    if(a.trim()==="")delete fixes[id];else{const n=parseInt(a,10);if(n>=1&&n<=19)fixes[id]=n}
+    try{localStorage.setItem(KEY,JSON.stringify(fixes))}catch(e){}buildGrid();draw();return}
+  info.innerHTML="<small>Region "+id+": number <b>"+(v||"unknown")+"</b></small>";if(v)select(v)}
+</script></body></html>
