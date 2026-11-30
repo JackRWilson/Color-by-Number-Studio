@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Paint-by-number studio</title>
+  <title>PBN Studio</title>
   <style>
     :root {
       --bg: #f3f1ee;
@@ -58,12 +58,18 @@
 
     header {
       display: flex;
-      flex-wrap: wrap;
-      gap: 8px 14px;
-      align-items: center;
+      flex-direction: column;
+      gap: 8px;
       padding: 8px 12px;
       border-bottom: 1px solid var(--line);
       background: var(--panel)
+    }
+
+    .hr {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      align-items: center
     }
 
     h1 {
@@ -231,6 +237,36 @@
       font-size: 11px
     }
 
+    #info div {
+      padding: 2px 0
+    }
+
+    #info b {
+      color: var(--ink)
+    }
+
+    #dlg {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: none;
+      place-items: center;
+      background: rgba(0, 0, 0, .5)
+    }
+
+    #dlg .box {
+      background: var(--panel);
+      color: var(--ink);
+      padding: 18px 20px;
+      border-radius: 10px;
+      max-width: 340px;
+      border: 1px solid var(--line)
+    }
+
+    #dlg p {
+      margin: 0 0 14px
+    }
+
     .row input.dup {
       border-color: #d33;
       box-shadow: 0 0 0 1px #d33
@@ -298,25 +334,31 @@
 
 <body>
   <header>
-    <h1>Paint by Number Studio</h1>
-    <label class="btn">1. Painted image<input type="file" id="fImg" accept="image/*"></label>
-    <label class="btn">2. Template<input type="file" id="fTpl" accept="image/*"></label>
-    <button id="redo" title="Discard manual number edits and re-read the template">Re-detect numbers</button><label>Max
-      # <input type="number" id="maxn" min="1" max="99" value="30" style="width:58px;padding:4px"></label>
-    <label>Merge similar <input type="range" id="tol" min="0" max="40" value="6"><span id="tolv">6</span></label>
-    <label>Ignore specks <input type="range" id="min" min="0" max="20" value="20"><span id="minv">0.20%</span></label>
-    <label>Clean specks (px) <input type="range" id="clean" min="0" max="600" value="80"><span
-        id="cleanv">80</span></label>
-    <label>Show <select id="mode">
-        <option value="mark">Magenta</option>
-        <option value="dim">Dim others</option>
-      </select></label>
-    <label><input type="checkbox" id="showNum"> Numbers</label>
-    <label>Paints/mix <select id="kmax">
-        <option>2</option>
-        <option selected>3</option>
-      </select></label>
-    <button id="clear">Clear</button><button id="reset">Reset view</button>
+    <div class="hr">
+      <h1>Paint by Number Studio</h1><button id="reset">Reset view</button><button id="resetImg">Reset
+        images</button><button id="resetOpt">Reset options</button>
+    </div>
+    <div class="hr">
+      <label class="btn">1. Painted image<input type="file" id="fImg" accept="image/*"></label>
+      <label class="btn">2. Template<input type="file" id="fTpl" accept="image/*"></label>
+      <button id="redo" title="Discard manual number edits and re-read the template">Re-detect
+        numbers</button><label>Max # <input type="number" id="maxn" min="1" max="99" value="20"
+          style="width:58px;padding:4px"></label>
+      <label>Merge similar <input type="range" id="tol" min="0" max="40" value="6"><span id="tolv">6</span></label>
+      <label>Ignore specks <input type="range" id="min" min="0" max="20" value="20"><span id="minv">0.20%</span></label>
+      <label>Clean specks (px) <input type="range" id="clean" min="0" max="600" value="80"><span
+          id="cleanv">80</span></label>
+      <label>Show <select id="mode">
+          <option value="mark">Magenta</option>
+          <option value="dim">Dim others</option>
+        </select></label>
+      <label><input type="checkbox" id="showNum"> Numbers</label>
+      <label>Paints/mix <select id="kmax">
+          <option>2</option>
+          <option selected>3</option>
+        </select></label>
+      <button id="clear">Clear selection</button>
+    </div>
   </header>
   <main>
     <div id="view">
@@ -330,11 +372,16 @@
     </aside>
   </main>
   <div id="fs"></div>
+  <div id="dlg">
+    <div class="box">
+      <p id="dmsg"></p><button id="dno">Cancel</button> <button id="dyes">Yes</button>
+    </div>
+  </div>
   <script>
     (function () {
       var $ = function (i) { return document.getElementById(i) };
       var cv = $('cv'), ctx = cv.getContext('2d', { willReadFrequently: true }), tcv = $('tcv'), view = $('view'), stage = $('stage'), list = $('list');
-      var W = 0, H = 0, orig = null, labels = null, clusters = [], sel = new Set(), img = null, tplImg = null, store = {}, skey = '', gen = 0, scale = 1, tx = 0, ty = 0, MAXD = 2400, curOrder = [], note = '';
+      var W = 0, H = 0, orig = null, labels = null, clusters = [], sel = new Set(), img = null, tplImg = null, store = {}, skey = '', gen = 0, scale = 1, tx = 0, ty = 0, MAXD = 2400, curOrder = [], note = [];
       var PAINTS = [["Titanium White", "#F5F5F2", 5], ["Mars Black", "#1C1C1C", 2], ["Cadmium Red Medium Hue", "#D9231E", 1], ["Cadmium Orange Hue", "#F25A1E", 1], ["Alizarin Crimson Hue", "#8A1C3C", 1.5], ["Prussian Blue Hue", "#14284B", 2.5], ["Lemon Yellow", "#F5E11C", 1], ["Cadmium Yellow", "#FFC20E", 1], ["Deep Yellow", "#F2A900", 1], ["Yellow Ochre", "#C68E17", .8], ["Orange Red", "#F0481E", 1], ["Vermilion", "#E34234", 1], ["Scarlet", "#E02525", 1], ["Crimson Red", "#B01030", 1.2], ["Magenta", "#C2185B", 1.5], ["Light Green", "#6DBE45", 1], ["Sap Green", "#3F6B2A", 1], ["Hooker’s Green", "#2F5D34", 1.5], ["Viridian", "#1B6B54", 1.5], ["Phthalo Green", "#0B5B45", 3], ["Sky Blue", "#6BB6E8", 1], ["Cerulean Blue", "#2A8FC4", 1], ["Cobalt Blue", "#2E5FA8", 1], ["Ultramarine Blue", "#1F2F8F", 1.5], ["Phthalo Blue", "#0D2B5E", 3], ["Pale Purple", "#B9A4D4", 1], ["Purple", "#6A3C93", 1.5], ["Burnt Sienna", "#7A3B1D", .8], ["Burnt Umber", "#3E2A1E", 1], ["Payne’s Grey", "#3A4452", 1.5], ["Lamp Black", "#1A1A1A", 2]];
       /* ---------- color math (same Kubelka-Munk idea as paint_mixer.py) ---------- */
       function s2l(c) { return c <= .04045 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4) }
@@ -484,7 +531,7 @@
         /* digits are the most common blob height */
         var hist = new Array(320).fill(0); blobs.forEach(function (b) { if (b.h >= 10 && b.h < 300) hist[b.h]++ });
         var dh = 0, bs = 0; for (var h = 10; h < 298; h++) { var s2 = hist[h - 2] + hist[h - 1] + hist[h] + hist[h + 1] + hist[h + 2]; if (s2 > bs) { bs = s2; dh = h } }
-        if (!dh) { note = ' No digits found in the template.'; render(); return }
+        if (!dh) { note = ['No digits found in the template.']; render(); return }
         blobs = blobs.filter(function (b) { return b.h >= .7 * dh && b.h <= 1.35 * dh && b.w <= b.h });
         blobs.forEach(function (b) { var m = new Uint8Array(b.w * b.h); b.pix.forEach(function (p) { m[(Math.floor(p / W) - b.y) * b.w + (p % W - b.x)] = 1 }); b.f = feat(m, b.w, b.h); b.pix = null });
         if (!FONT_T) fontTemplates();
@@ -509,8 +556,14 @@
         votes.forEach(function (vs, i) { for (var v in vs) pairs.push([vs[v], i, +v]) });
         pairs.sort(function (a, b) { return b[0] - a[0] });
         pairs.forEach(function (p) { if (doneC.has(p[1]) || usedN.has(p[2])) return; clusters[p[1]].num = p[2]; doneC.add(p[1]); usedN.add(p[2]) });
-        var un = clusters.filter(function (c) { return !c.num }).length;
-        note = ' Auto-numbered ' + (clusters.length - un) + ' of ' + clusters.length + ' colors' + (un ? ' (' + un + ' left without a number; likely specks or outline lines).' : '.');
+        var lines = [], maxDet = 0, miss = []; clusters.forEach(function (c) { if (c.num > maxDet) maxDet = c.num });
+        for (var v = 1; v <= maxDet; v++)if (!usedN.has(v)) miss.push(v);
+        var un = clusters.filter(function (c) { return !c.num });
+        if (un.length === 1 && miss.length === 1) { un[0].num = miss[0]; lines.push('Inferred #' + miss[0] + ' for the one color with no readable number'); miss = []; un = [] }
+        lines.unshift('Auto-numbered ' + (clusters.length - un.length) + ' of ' + clusters.length + ' colors');
+        if (miss.length) lines.push('Missing numbers: <b>' + miss.join(', ') + '</b> (they must exist, since #' + maxDet + ' was found)');
+        if (un.length) lines.push(un.length + ' color' + (un.length > 1 ? 's' : '') + ' without a number' + (miss.length === un.length ? ': type the missing numbers in by hand' : ' (specks or outline lines?)'));
+        note = lines;
         save(); build(); render()
       }
       function save() { store = {}; clusters.forEach(function (c) { if (c.num || c.done) store[c.hex] = { n: c.num, done: c.done, m: c.man ? 1 : 0 } }); try { localStorage.setItem(skey, JSON.stringify(store)) } catch (e) { } }
@@ -529,10 +582,9 @@
         }
         ctx.putImageData(o, 0, 0);
         document.querySelectorAll('.row').forEach(function (el) { el.classList.toggle('on', sel.has(+el.dataset.i)) });
-        var t = clusters.length + ' colors in ' + W + '×' + H + '. ';
-        var dn = clusters.filter(function (c) { return c.done }).length; t += dn + ' done. ';
-        if (sel.size) t += 'Selected: ' + Array.from(sel).map(function (i) { return clusters[i].num ? '#' + clusters[i].num : 'unnumbered' }).join(', ');
-        $('info').textContent = t + note
+        var dn = clusters.filter(function (c) { return c.done }).length, L = ['<b>' + clusters.length + ' colors</b> · ' + W + '×' + H, dn + ' of ' + clusters.length + ' done'].concat(note);
+        if (sel.size) L.push('Selected: ' + Array.from(sel).map(function (i) { return clusters[i].num ? '#' + clusters[i].num : 'unnumbered' }).join(', '));
+        $('info').innerHTML = L.map(function (x) { return '<div>' + x + '</div>' }).join('')
       }
       function build() {
         list.innerHTML = '';
@@ -613,6 +665,21 @@
       function stepFs(d) { var p = curOrder.indexOf(fsI), L = curOrder.length; if (p < 0 || !L) return; openFs(curOrder[(p + d + L) % L]) }
       list.onclick = function (e) { var b = e.target.closest && e.target.closest('.xp'); if (b) openFs(+b.dataset.x) };
       $('redo').onclick = function () { autoNumber(true) };
+      /* ---------- resets (with an in-page confirm, since browser dialogs can be blocked) ---------- */
+      var dlg = $('dlg');
+      function ask(msg, label, yes) { $('dmsg').textContent = msg; $('dyes').textContent = label; dlg.style.display = 'grid'; $('dno').onclick = function () { dlg.style.display = 'none' }; $('dyes').onclick = function () { dlg.style.display = 'none'; yes() } }
+      $('resetImg').onclick = function () {
+        if (!img && !tplImg) return;
+        ask('Remove the painted image and the template from this page? Your numbers and done checkmarks stay saved in this browser for the next time you load the same image.', 'Yes, reset images', function () {
+          gen++; closeFs(); img = null; tplImg = null; orig = null; labels = null; clusters = []; sel.clear(); W = 0; H = 0; note = []; curOrder = [];
+          cv.width = 1; cv.height = 1; tcv.width = 1; tcv.height = 1; tcv.style.display = 'none'; stage.style.width = ''; stage.style.height = '';
+          $('fImg').value = ''; $('fTpl').value = ''; list.innerHTML = ''; $('hint').style.display = ''; $('info').textContent = 'No image loaded.'
+        })
+      };
+      $('resetOpt').onclick = function () {
+        var d = { tol: 6, min: 20, clean: 80, maxn: 19, kmax: 3 }; for (var k in d) $(k).value = d[k];
+        $('mode').value = 'dim'; $('showNum').checked = false; tcv.style.display = 'none'; $('tolv').textContent = '6'; $('minv').textContent = '0.20%'; $('cleanv').textContent = '80'; if (img) analyze()
+      };
       ['tol', 'min', 'clean'].forEach(function (id) {
         var el = $(id);
         el.oninput = function () { $('tolv').textContent = $('tol').value; $('minv').textContent = ($('min').value / 100).toFixed(2) + '%'; $('cleanv').textContent = $('clean').value };
