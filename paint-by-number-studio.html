@@ -1,216 +1,625 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Paint-by-number studio</title>
-<style>
-:root{--bg:#f3f1ee;--panel:#fff;--ink:#1d1f23;--mute:#6b6f76;--line:#d9d6d0;--accent:#2f5d8a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17191c;--panel:#202327;--ink:#eceae6;--mute:#9a9ea5;--line:#34383e;--accent:#7fb0e0}}
-:root[data-theme="dark"]{--bg:#17191c;--panel:#202327;--ink:#eceae6;--mute:#9a9ea5;--line:#34383e;--accent:#7fb0e0}
-*{box-sizing:border-box}html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,"Segoe UI",sans-serif;display:flex;flex-direction:column}
-header{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
-h1{font-size:16px;margin:0 6px 0 0}
-label{display:flex;align-items:center;gap:5px;color:var(--mute);font-size:13px}
-input[type=range]{width:90px;accent-color:var(--accent)}
-button,.btn,select,input[type=number]{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 10px;cursor:pointer}
-.btn input{position:absolute;opacity:0;width:1px;height:1px}
-button:hover,.btn:hover{border-color:var(--accent)}
-main{flex:1;min-height:0;display:grid;grid-template-columns:1fr 340px}
-#view{overflow:hidden;position:relative;cursor:grab;min-height:0}
-#stage{position:absolute;left:0;top:0;transform-origin:0 0}
-#stage canvas{position:absolute;left:0;top:0;image-rendering:pixelated}
-#tcv{mix-blend-mode:multiply;pointer-events:none;display:none}
-#hint{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mute);padding:30px;pointer-events:none}
-aside{border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
-#info{padding:8px 12px;border-bottom:1px solid var(--line);color:var(--mute);font-size:12px}
-#list{overflow:auto;flex:1;padding:6px}
-.row{display:grid;grid-template-columns:auto 38px 54px 1fr;gap:8px;align-items:start;border:1px solid var(--line);border-radius:6px;padding:6px;margin-bottom:5px;background:var(--bg)}
-.row.on{border-color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
-.row.done{opacity:.5}
-.chip{width:38px;height:38px;border-radius:5px;box-shadow:inset 0 0 0 1px rgba(128,128,128,.45);cursor:pointer}
-.row input[type=number]{width:54px;padding:4px}
-.row input[type=checkbox]{width:18px;height:18px;margin-top:10px}
-.rec{font-size:12px;line-height:1.3}.rec small{display:block;color:var(--mute)}
-@media(max-width:760px){main{grid-template-columns:1fr;grid-template-rows:1fr 300px}aside{border-left:0;border-top:1px solid var(--line)}}
-</style></head><body>
-<header>
-<h1>Paint-by-number studio</h1>
-<label class="btn">1. Painted image<input type="file" id="fImg" accept="image/*"></label>
-<label class="btn">2. Template (numbers)<input type="file" id="fTpl" accept="image/*"></label>
-<label class="btn">3. Optional: _data.json<input type="file" id="fJson" accept=".json"></label>
-<label>Merge similar <input type="range" id="tol" min="0" max="40" value="6"><span id="tolv">6</span></label>
-<label>Ignore specks <input type="range" id="min" min="0" max="20" value="20"><span id="minv">0.20%</span></label>
-<label>Clean specks (px) <input type="range" id="clean" min="0" max="600" value="80"><span id="cleanv">80</span></label>
-<label>Show <select id="mode"><option value="dim">Dim others</option><option value="mark">Magenta</option></select></label>
-<label><input type="checkbox" id="showNum"> Numbers</label>
-<label>Paints/mix <select id="kmax"><option>2</option><option selected>3</option></select></label>
-<button id="clear">Clear</button><button id="reset">Reset view</button>
-</header>
-<main>
-<div id="view"><div id="stage"><canvas id="cv"></canvas><canvas id="tcv"></canvas></div>
-<div id="hint">Load the painted image first. Then add the template to toggle its numbers on top.<br>Wheel = zoom, drag = pan, click = select a color. Type a number to jump to it.</div></div>
-<aside><div id="info">No image loaded.</div><div id="list"></div></aside>
-</main>
-<script>
-(function(){
-var $=function(i){return document.getElementById(i)};
-var cv=$('cv'),ctx=cv.getContext('2d',{willReadFrequently:true}),tcv=$('tcv'),view=$('view'),stage=$('stage'),list=$('list');
-var W=0,H=0,orig=null,labels=null,clusters=[],sel=new Set(),img=null,tplImg=null,store={},skey='',gen=0,scale=1,tx=0,ty=0,MAXD=2400,pendingJson=null;
-var PAINTS=[["Titanium White","#F5F5F2",5],["Mars Black","#1C1C1C",2],["Cadmium Red Medium Hue","#D9231E",1],["Cadmium Orange Hue","#F25A1E",1],["Alizarin Crimson Hue","#8A1C3C",1.5],["Prussian Blue Hue","#14284B",2.5],["Lemon Yellow","#F5E11C",1],["Cadmium Yellow","#FFC20E",1],["Deep Yellow","#F2A900",1],["Yellow Ochre","#C68E17",.8],["Orange Red","#F0481E",1],["Vermilion","#E34234",1],["Scarlet","#E02525",1],["Crimson Red","#B01030",1.2],["Magenta","#C2185B",1.5],["Light Green","#6DBE45",1],["Sap Green","#3F6B2A",1],["Hooker’s Green","#2F5D34",1.5],["Viridian","#1B6B54",1.5],["Phthalo Green","#0B5B45",3],["Sky Blue","#6BB6E8",1],["Cerulean Blue","#2A8FC4",1],["Cobalt Blue","#2E5FA8",1],["Ultramarine Blue","#1F2F8F",1.5],["Phthalo Blue","#0D2B5E",3],["Pale Purple","#B9A4D4",1],["Purple","#6A3C93",1.5],["Burnt Sienna","#7A3B1D",.8],["Burnt Umber","#3E2A1E",1],["Payne’s Grey","#3A4452",1.5],["Lamp Black","#1A1A1A",2]];
-/* ---------- color math (same Kubelka-Munk idea as paint_mixer.py) ---------- */
-function s2l(c){return c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4)}
-function l2s(c){c=Math.min(Math.max(c,0),1);return c<=.0031308?12.92*c:1.055*Math.pow(c,1/2.4)-.055}
-function lab(r,g,b){var x=(.4124564*r+.3575761*g+.1804375*b)/.95047,y=.2126729*r+.7151522*g+.072175*b,z=(.0193339*r+.119192*g+.9503041*b)/1.08883;
- var f=function(t){return t>216/24389?Math.cbrt(t):(24389/27*t+16)/116},a=f(x),c=f(y),d=f(z);return[116*c-16,500*(a-c),200*(c-d)]}
-function lin(hex){return[1,3,5].map(function(i){return s2l(parseInt(hex.substr(i,2),16)/255)})}
-function ks(c){c=Math.min(Math.max(c,.01),.99);return(1-c)*(1-c)/(2*c)}
-function kr(k){return 1+k-Math.sqrt(k*k+2*k)}
-var PK=PAINTS.map(function(p){return lin(p[1]).map(ks)}),PS=PAINTS.map(function(p){return p[2]});
-function gcd(a,b){return b?gcd(b,a%b):a}
-var COMPS={};
-function comps(k,max){var key=k+'_'+max;if(COMPS[key])return COMPS[key];var out=[];
- (function rec(s,rem,cur){if(s===1){for(var v=1;v<=rem;v++){var c=cur.concat(v);if(c.reduce(gcd)===1)out.push(c)}return}
-  for(var v=1;v<=rem-s+1;v++)rec(s-1,rem-v,cur.concat(v))})(k,max,[]);return COMPS[key]=out}
-function combos(n,k){var out=[];(function rec(st,cur){if(cur.length===k){out.push(cur.slice());return}for(var i=st;i<n;i++){cur.push(i);rec(i+1,cur);cur.pop()}})(0,[]);return out}
-function bestMix(hex,kmax){
- var t=lab.apply(null,lin(hex)),best={score:1e9};
- for(var k=1;k<=kmax;k++){var cs=comps(k,12),cb=combos(PAINTS.length,k);
-  for(var a=0;a<cb.length;a++){var idx=cb[a];
-   for(var b=0;b<cs.length;b++){var p=cs[b],Wt=0,s0=0,s1=0,s2=0,ps=0;
-    for(var j=0;j<k;j++){var w=p[j]*PS[idx[j]],K=PK[idx[j]];Wt+=w;s0+=w*K[0];s1+=w*K[1];s2+=w*K[2];ps+=p[j]}
-    var L=lab(kr(s0/Wt),kr(s1/Wt),kr(s2/Wt)),de=Math.hypot(L[0]-t[0],L[1]-t[1],L[2]-t[2]),sc=de+1.5*(k-1)+.05*ps;
-    if(sc<best.score)best={score:sc,de:de,idx:idx.slice(),parts:p,rgb:[kr(s0/Wt),kr(s1/Wt),kr(s2/Wt)]}}}}
- return best}
-function hexOf(c){return'#'+[c.r,c.g,c.b].map(function(v){return v.toString(16).padStart(2,'0')}).join('')}
-function lum(c){return .299*c.r+.587*c.g+.114*c.b}
-function d2(a,b){var x=a.r-b.r,y=a.g-b.g,z=a.b-b.b;return x*x+y*y+z*z}
-/* ---------- loading ---------- */
-function loadImg(file,cb){if(!file)return;var u=URL.createObjectURL(file),im=new Image();im.onload=function(){cb(im,file);URL.revokeObjectURL(u)};im.src=u}
-$('fImg').onchange=function(e){loadImg(e.target.files[0],function(im,f){img=im;skey='pbn:'+f.name+':'+im.naturalWidth;try{store=JSON.parse(localStorage.getItem(skey)||'{}')}catch(x){store={}}analyze()})};
-$('fTpl').onchange=function(e){loadImg(e.target.files[0],function(im){tplImg=im;drawTpl()})};
-$('fJson').onchange=function(e){var f=e.target.files[0];if(!f)return;f.text().then(function(t){pendingJson=JSON.parse(t);if(labels)autoNumber()})};
-function drawTpl(){if(!W||!tplImg)return;tcv.width=W;tcv.height=H;var c=tcv.getContext('2d');c.imageSmoothingQuality='high';c.drawImage(tplImg,0,0,W,H);tcv.style.display=$('showNum').checked?'block':'none'}
-$('showNum').onchange=function(){tcv.style.display=$('showNum').checked&&tplImg?'block':'none'};
-function analyze(){
- if(!img)return;
- var s=Math.min(1,MAXD/Math.max(img.naturalWidth,img.naturalHeight));
- W=Math.round(img.naturalWidth*s);H=Math.round(img.naturalHeight*s);cv.width=W;cv.height=H;
- ctx.imageSmoothingEnabled=false;ctx.drawImage(img,0,0,W,H);orig=ctx.getImageData(0,0,W,H);
- stage.style.width=W+'px';stage.style.height=H+'px';
- cluster();despeck();finish();drawTpl();$('hint').style.display='none';
- if(pendingJson)autoNumber();
- resetView();build();render();mixAll()}
-function cluster(){
- var d=orig.data,n=W*H,keys=new Int32Array(n),counts=new Map();
- for(var i=0;i<n;i++){var k=(d[i*4]<<16)|(d[i*4+1]<<8)|d[i*4+2];keys[i]=k;counts.set(k,(counts.get(k)||0)+1)}
- var tol=+$('tol').value,tol2=tol*tol,minPx=Math.floor(n*(+$('min').value)/10000);
- var ents=Array.from(counts.entries()).sort(function(a,b){return b[1]-a[1]}),cs=[],map=new Map(),tot=[];
- ents.forEach(function(e){var k=e[0],c={r:k>>16&255,g:k>>8&255,b:k&255},best=-1,bd=1e18;
-  if(tol>0)for(var j=0;j<cs.length;j++){var dd=d2(c,cs[j]);if(dd<=tol2&&dd<bd){bd=dd;best=j}}
-  if(best<0){cs.push(c);tot.push(0);best=cs.length-1}map.set(k,best);tot[best]+=e[1]});
- var big=[];tot.forEach(function(t,j){if(t>=minPx)big.push(j)});
- if(!big.length)big=[tot.indexOf(Math.max.apply(null,tot))];
- var bi=new Map();big.forEach(function(j,i){bi.set(j,i)});
- var fin=new Map();
- ents.forEach(function(e){var j=map.get(e[0]),t=bi.get(j);
-  if(t===undefined){var c=cs[j],bd=1e18;t=0;big.forEach(function(bj,m){var dd=d2(c,cs[bj]);if(dd<bd){bd=dd;t=m}})}fin.set(e[0],t)});
- labels=new Uint16Array(n);for(var i=0;i<n;i++)labels[i]=fin.get(keys[i]);
- clusters=big.map(function(j){return{r:cs[j].r,g:cs[j].g,b:cs[j].b,count:0}})}
-/* remove tiny connected blobs by merging them into their most common neighbour color */
-function despeck(){
- var minA=+$('clean').value;if(!minA)return;
- var n=W*H,seen=new Uint8Array(n),st=new Int32Array(n);
- for(var s=0;s<n;s++){if(seen[s])continue;var L=labels[s],sp=0,comp=[];st[sp++]=s;seen[s]=1;
-  while(sp){var p=st[--sp];comp.push(p);var x=p%W,y=(p/W)|0;
-   if(x>0&&!seen[p-1]&&labels[p-1]===L){seen[p-1]=1;st[sp++]=p-1}
-   if(x<W-1&&!seen[p+1]&&labels[p+1]===L){seen[p+1]=1;st[sp++]=p+1}
-   if(y>0&&!seen[p-W]&&labels[p-W]===L){seen[p-W]=1;st[sp++]=p-W}
-   if(y<H-1&&!seen[p+W]&&labels[p+W]===L){seen[p+W]=1;st[sp++]=p+W}}
-  if(comp.length>=minA)continue;
-  var votes={};comp.forEach(function(p){var x=p%W,y=(p/W)|0,nb=[];if(x>0)nb.push(labels[p-1]);if(x<W-1)nb.push(labels[p+1]);if(y>0)nb.push(labels[p-W]);if(y<H-1)nb.push(labels[p+W]);
-   nb.forEach(function(v){if(v!==L)votes[v]=(votes[v]||0)+1})});
-  var bv=-1,bn=0;for(var v in votes)if(votes[v]>bn){bn=votes[v];bv=+v}
-  if(bv>=0)comp.forEach(function(p){labels[p]=bv})}}
-function finish(){
- var cnt=new Array(clusters.length).fill(0);for(var i=0;i<labels.length;i++)cnt[labels[i]]++;
- var order=[];clusters.forEach(function(c,i){if(cnt[i]>0){c.count=cnt[i];order.push(i)}});
- order.sort(function(a,b){return clusters[b].count-clusters[a].count});
- var lut=new Uint16Array(clusters.length);order.forEach(function(o,i){lut[o]=i});
- for(var i=0;i<labels.length;i++)labels[i]=lut[labels[i]];
- clusters=order.map(function(o){return clusters[o]});sel.clear();
- clusters.forEach(function(c){c.hex=hexOf(c);var s=store[c.hex]||{};c.num=s.n||0;c.done=!!s.done})}
-function autoNumber(){
- var D=pendingJson;if(!D||!D.numbers)return;var f=W/D.width,votes=clusters.map(function(){return{}});
- D.numbers.forEach(function(q){var cx=Math.min(W-1,Math.max(0,Math.round((q.x0+q.x1)/2*f))),cy=Math.min(H-1,Math.max(0,Math.round((q.y0+q.y1)/2*f)));
-  var v=(D.region_values&&D.region_values[q.region]!==undefined)?D.region_values[q.region]:q.value;
-  var L=labels[cy*W+cx];if(v)votes[L][v]=(votes[L][v]||0)+1});
- clusters.forEach(function(c,i){var bv=0,bn=0;for(var v in votes[i])if(votes[i][v]>bn){bn=votes[i][v];bv=+v}if(bv&&!c.num){c.num=bv}});
- save();build();render()}
-function save(){store={};clusters.forEach(function(c){if(c.num||c.done)store[c.hex]={n:c.num,done:c.done}});try{localStorage.setItem(skey,JSON.stringify(store))}catch(e){}}
-/* ---------- rendering ---------- */
-function render(){
- if(!orig)return;var o=ctx.createImageData(W,H),s=orig.data,p=o.data,n=W*H,any=sel.size>0;
- var dark=matchMedia('(prefers-color-scheme: dark)').matches,bg=dark?26:236,mark=$('mode').value==='mark',on=new Uint8Array(clusters.length);sel.forEach(function(i){on[i]=1});
- for(var i=0;i<n;i++){var q=i*4,r=s[q],g=s[q+1],b=s[q+2];
-  if(any){if(on[labels[i]]){if(mark){r=255;g=0;b=212}}
-   else if(!mark){r=r*.18+bg*.82;g=g*.18+bg*.82;b=b*.18+bg*.82}
-   else{var l=.3*r+.59*g+.11*b;r=g=b=l*.6+bg*.4}}
-  p[q]=r;p[q+1]=g;p[q+2]=b;p[q+3]=255}
- ctx.putImageData(o,0,0);
- document.querySelectorAll('.row').forEach(function(el){el.classList.toggle('on',sel.has(+el.dataset.i))});
- var t=clusters.length+' colors in '+W+'×'+H+'. ';
- var dn=clusters.filter(function(c){return c.done}).length;t+=dn+' done. ';
- if(sel.size)t+='Selected: '+Array.from(sel).map(function(i){return clusters[i].num?'#'+clusters[i].num:'unnumbered'}).join(', ');
- $('info').textContent=t}
-function build(){
- list.innerHTML='';
- var ord=clusters.map(function(c,i){return i}).sort(function(a,b){var A=clusters[a].num||999,B=clusters[b].num||999;return A-B||clusters[b].count-clusters[a].count});
- ord.forEach(function(i){var c=clusters[i],r=document.createElement('div');r.className='row'+(c.done?' done':'');r.dataset.i=i;
-  r.innerHTML='<input type="checkbox" title="Done painting this color"'+(c.done?' checked':'')+'><span class="chip" style="background:'+c.hex+'"></span><input type="number" min="1" max="99" placeholder="#" value="'+(c.num||'')+'" title="Paint-by-number number"><div class="rec" id="rec'+i+'">'+recHTML(c)+'</div>';
-  var cb=r.children[0],chip=r.children[1],nm=r.children[2];
-  cb.onchange=function(){c.done=cb.checked;r.classList.toggle('done',c.done);save();render()};
-  chip.onclick=function(e){pick(i,e.shiftKey||e.ctrlKey||e.metaKey)};
-  nm.onchange=function(){c.num=Math.max(0,Math.min(99,+nm.value||0));save();build();render()};
-  list.appendChild(r)})}
-function recHTML(c){
- var h='<b>'+c.hex.toUpperCase()+'</b> · '+(c.count/(W*H)*100).toFixed(1)+'%';
- if(!c.rec)return h+'<small>mixing…</small>';
- var R=c.rec,tot=R.parts.reduce(function(a,b){return a+b},0);
- var parts=R.idx.map(function(pi,j){return R.parts[j]+' part'+(R.parts[j]>1?'s':'')+' '+PAINTS[pi][0]}).join(' + ');
- var pct=R.idx.map(function(pi,j){return Math.round(100*R.parts[j]/tot)+'% '+PAINTS[pi][0]}).join(', ');
- var ph='#'+R.rgb.map(function(v){return Math.round(l2s(v)*255).toString(16).padStart(2,'0')}).join('');
- return h+'<br>'+parts+'<small>'+pct+'</small><small>predicted '+ph.toUpperCase()+' · ΔE '+R.de.toFixed(1)+'</small>'}
-function mixAll(){
- var g=++gen,i=0,k=+$('kmax').value;
- (function step(){if(g!==gen||i>=clusters.length)return;var c=clusters[i];
-  if(!c.rec||c.rec.k!==k){c.rec=bestMix(c.hex,k);c.rec.k=k}
-  var el=$('rec'+i);if(el)el.innerHTML=recHTML(c);i++;setTimeout(step,0)})()}
-$('kmax').onchange=function(){clusters.forEach(function(c){c.rec=null});build();mixAll()};
-function pick(i,add){
- if(add){sel.has(i)?sel.delete(i):sel.add(i)}else if(sel.size===1&&sel.has(i))sel.clear();else{sel.clear();sel.add(i)}
- render();var el=list.querySelector('.row.on');if(el)el.scrollIntoView({block:'nearest'})}
-/* ---------- pan / zoom / click ---------- */
-function applyT(){stage.style.transform='translate('+tx+'px,'+ty+'px) scale('+scale+')'}
-function resetView(){if(!W)return;scale=Math.min(view.clientWidth/W,view.clientHeight/H);tx=(view.clientWidth-W*scale)/2;ty=(view.clientHeight-H*scale)/2;applyT()}
-var drag=null,moved=false;
-view.onmousedown=function(e){drag={x:e.clientX-tx,y:e.clientY-ty};moved=false;view.style.cursor='grabbing'};
-addEventListener('mousemove',function(e){if(!drag)return;if(Math.abs(e.clientX-tx-drag.x)>3||Math.abs(e.clientY-ty-drag.y)>3)moved=true;tx=e.clientX-drag.x;ty=e.clientY-drag.y;applyT()});
-addEventListener('mouseup',function(e){view.style.cursor='grab';if(drag&&!moved&&labels&&view.contains(e.target)){
- var r=view.getBoundingClientRect(),x=Math.floor((e.clientX-r.left-tx)/scale),y=Math.floor((e.clientY-r.top-ty)/scale);
- if(x>=0&&y>=0&&x<W&&y<H)pick(labels[y*W+x],e.shiftKey||e.ctrlKey||e.metaKey)}drag=null});
-view.onwheel=function(e){e.preventDefault();var r=view.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,k=e.deltaY<0?1.2:1/1.2,ns=Math.min(Math.max(scale*k,.05),40);
- tx=mx-(mx-tx)*ns/scale;ty=my-(my-ty)*ns/scale;scale=ns;applyT()};
-$('reset').onclick=resetView;$('clear').onclick=function(){sel.clear();render()};$('mode').onchange=render;
-addEventListener('resize',resetView);
-/* type a number to jump to that color */
-var typed='',tt=null;
-addEventListener('keydown',function(e){if(e.target.tagName==='INPUT')return;
- if(e.key==='Escape'){sel.clear();render();return}
- if(/^[0-9]$/.test(e.key)){typed=(typed+e.key).slice(-2);clearTimeout(tt);tt=setTimeout(function(){typed=''},900);
-  var n=+typed,i=clusters.findIndex(function(c){return c.num===n});if(i<0&&typed.length>1){typed=e.key;n=+typed;i=clusters.findIndex(function(c){return c.num===n})}
-  if(i>=0){sel.clear();sel.add(i);render();var el=list.querySelector('.row.on');if(el)el.scrollIntoView({block:'nearest'})}}});
-['tol','min','clean'].forEach(function(id){var el=$(id);
- el.oninput=function(){$('tolv').textContent=$('tol').value;$('minv').textContent=($('min').value/100).toFixed(2)+'%';$('cleanv').textContent=$('clean').value};
- el.onchange=function(){if(img)analyze()}});
-})();
-</script></body></html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Paint-by-number studio</title>
+  <style>
+    :root {
+      --bg: #f3f1ee;
+      --panel: #fff;
+      --ink: #1d1f23;
+      --mute: #6b6f76;
+      --line: #d9d6d0;
+      --accent: #2f5d8a;
+      box-sizing: border-box;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px)
+    }
+
+    @media (prefers-color-scheme:dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #17191c;
+        --panel: #202327;
+        --ink: #eceae6;
+        --mute: #9a9ea5;
+        --line: #34383e;
+        --accent: #7fb0e0
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #17191c;
+      --panel: #202327;
+      --ink: #eceae6;
+      --mute: #9a9ea5;
+      --line: #34383e;
+      --accent: #7fb0e0
+    }
+
+    * {
+      box-sizing: border-box
+    }
+
+    html,
+    body {
+      height: 100%;
+      margin: 0
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font: 14px/1.4 system-ui, "Segoe UI", sans-serif;
+      display: flex;
+      flex-direction: column
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      align-items: center;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--line);
+      background: var(--panel)
+    }
+
+    h1 {
+      font-size: 16px;
+      margin: 0 6px 0 0
+    }
+
+    label {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--mute);
+      font-size: 13px
+    }
+
+    input[type=range] {
+      width: 90px;
+      accent-color: var(--accent)
+    }
+
+    button,
+    .btn,
+    select,
+    input[type=number] {
+      font: inherit;
+      color: var(--ink);
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 5px 10px;
+      cursor: pointer
+    }
+
+    .btn input {
+      position: absolute;
+      opacity: 0;
+      width: 1px;
+      height: 1px
+    }
+
+    button:hover,
+    .btn:hover {
+      border-color: var(--accent)
+    }
+
+    main {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 340px
+    }
+
+    #view {
+      overflow: hidden;
+      position: relative;
+      cursor: grab;
+      min-height: 0
+    }
+
+    #stage {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform-origin: 0 0
+    }
+
+    #stage canvas {
+      position: absolute;
+      left: 0;
+      top: 0;
+      image-rendering: pixelated
+    }
+
+    #tcv {
+      mix-blend-mode: multiply;
+      pointer-events: none;
+      display: none
+    }
+
+    #hint {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      color: var(--mute);
+      padding: 30px;
+      pointer-events: none
+    }
+
+    aside {
+      border-left: 1px solid var(--line);
+      background: var(--panel);
+      display: flex;
+      flex-direction: column;
+      min-height: 0
+    }
+
+    #info {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--line);
+      color: var(--mute);
+      font-size: 12px
+    }
+
+    #list {
+      overflow: auto;
+      flex: 1;
+      padding: 6px
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: auto 38px 54px 1fr;
+      gap: 8px;
+      align-items: start;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 6px;
+      margin-bottom: 5px;
+      background: var(--bg)
+    }
+
+    .row.on {
+      border-color: var(--accent);
+      box-shadow: inset 0 0 0 2px var(--accent)
+    }
+
+    .row.done {
+      opacity: .5
+    }
+
+    .chip {
+      width: 38px;
+      height: 38px;
+      border-radius: 5px;
+      box-shadow: inset 0 0 0 1px rgba(128, 128, 128, .45);
+      cursor: pointer
+    }
+
+    .row input[type=number] {
+      width: 54px;
+      padding: 4px
+    }
+
+    .row input[type=checkbox] {
+      width: 18px;
+      height: 18px;
+      margin-top: 10px
+    }
+
+    .rec {
+      font-size: 12px;
+      line-height: 1.3
+    }
+
+    .rec small {
+      display: block;
+      color: var(--mute)
+    }
+
+    .xp {
+      margin-top: 4px;
+      padding: 2px 8px;
+      font-size: 11px
+    }
+
+    .row input.dup {
+      border-color: #d33;
+      box-shadow: 0 0 0 1px #d33
+    }
+
+    #fs {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: none;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 20px;
+      padding-top: calc(20px + env(safe-area-inset-top, 0px));
+      padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px))
+    }
+
+    #fs .bar {
+      display: flex;
+      gap: 14px;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      justify-content: space-between
+    }
+
+    #fs .txt {
+      flex: 1;
+      min-width: 240px
+    }
+
+    #fs .big {
+      font-size: min(22vw, 150px);
+      font-weight: 700;
+      line-height: 1
+    }
+
+    #fs button {
+      background: rgba(128, 128, 128, .35);
+      color: inherit;
+      border-color: rgba(128, 128, 128, .7)
+    }
+
+    #fs .rec {
+      font-size: 17px
+    }
+
+    #fs .rec small {
+      color: inherit;
+      opacity: .8
+    }
+
+    @media(max-width:760px) {
+      main {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1fr 300px
+      }
+
+      aside {
+        border-left: 0;
+        border-top: 1px solid var(--line)
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <h1>Paint by Number Studio</h1>
+    <label class="btn">1. Painted image<input type="file" id="fImg" accept="image/*"></label>
+    <label class="btn">2. Template<input type="file" id="fTpl" accept="image/*"></label>
+    <button id="redo" title="Discard manual number edits and re-read the template">Re-detect numbers</button><label>Max
+      # <input type="number" id="maxn" min="1" max="99" value="30" style="width:58px;padding:4px"></label>
+    <label>Merge similar <input type="range" id="tol" min="0" max="40" value="6"><span id="tolv">6</span></label>
+    <label>Ignore specks <input type="range" id="min" min="0" max="20" value="20"><span id="minv">0.20%</span></label>
+    <label>Clean specks (px) <input type="range" id="clean" min="0" max="600" value="80"><span
+        id="cleanv">80</span></label>
+    <label>Show <select id="mode">
+        <option value="mark">Magenta</option>
+        <option value="dim">Dim others</option>
+      </select></label>
+    <label><input type="checkbox" id="showNum"> Numbers</label>
+    <label>Paints/mix <select id="kmax">
+        <option>2</option>
+        <option selected>3</option>
+      </select></label>
+    <button id="clear">Clear</button><button id="reset">Reset view</button>
+  </header>
+  <main>
+    <div id="view">
+      <div id="stage"><canvas id="cv"></canvas><canvas id="tcv"></canvas></div>
+      <div id="hint">Load the painted image, then the template. Colors are numbered automatically from the
+        template.<br>Wheel = zoom, drag = pan, click = select a color. Type a number to jump to it.</div>
+    </div>
+    <aside>
+      <div id="info">No image loaded.</div>
+      <div id="list"></div>
+    </aside>
+  </main>
+  <div id="fs"></div>
+  <script>
+    (function () {
+      var $ = function (i) { return document.getElementById(i) };
+      var cv = $('cv'), ctx = cv.getContext('2d', { willReadFrequently: true }), tcv = $('tcv'), view = $('view'), stage = $('stage'), list = $('list');
+      var W = 0, H = 0, orig = null, labels = null, clusters = [], sel = new Set(), img = null, tplImg = null, store = {}, skey = '', gen = 0, scale = 1, tx = 0, ty = 0, MAXD = 2400, curOrder = [], note = '';
+      var PAINTS = [["Titanium White", "#F5F5F2", 5], ["Mars Black", "#1C1C1C", 2], ["Cadmium Red Medium Hue", "#D9231E", 1], ["Cadmium Orange Hue", "#F25A1E", 1], ["Alizarin Crimson Hue", "#8A1C3C", 1.5], ["Prussian Blue Hue", "#14284B", 2.5], ["Lemon Yellow", "#F5E11C", 1], ["Cadmium Yellow", "#FFC20E", 1], ["Deep Yellow", "#F2A900", 1], ["Yellow Ochre", "#C68E17", .8], ["Orange Red", "#F0481E", 1], ["Vermilion", "#E34234", 1], ["Scarlet", "#E02525", 1], ["Crimson Red", "#B01030", 1.2], ["Magenta", "#C2185B", 1.5], ["Light Green", "#6DBE45", 1], ["Sap Green", "#3F6B2A", 1], ["Hooker’s Green", "#2F5D34", 1.5], ["Viridian", "#1B6B54", 1.5], ["Phthalo Green", "#0B5B45", 3], ["Sky Blue", "#6BB6E8", 1], ["Cerulean Blue", "#2A8FC4", 1], ["Cobalt Blue", "#2E5FA8", 1], ["Ultramarine Blue", "#1F2F8F", 1.5], ["Phthalo Blue", "#0D2B5E", 3], ["Pale Purple", "#B9A4D4", 1], ["Purple", "#6A3C93", 1.5], ["Burnt Sienna", "#7A3B1D", .8], ["Burnt Umber", "#3E2A1E", 1], ["Payne’s Grey", "#3A4452", 1.5], ["Lamp Black", "#1A1A1A", 2]];
+      /* ---------- color math (same Kubelka-Munk idea as paint_mixer.py) ---------- */
+      function s2l(c) { return c <= .04045 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4) }
+      function l2s(c) { c = Math.min(Math.max(c, 0), 1); return c <= .0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - .055 }
+      function lab(r, g, b) {
+        var x = (.4124564 * r + .3575761 * g + .1804375 * b) / .95047, y = .2126729 * r + .7151522 * g + .072175 * b, z = (.0193339 * r + .119192 * g + .9503041 * b) / 1.08883;
+        var f = function (t) { return t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116 }, a = f(x), c = f(y), d = f(z); return [116 * c - 16, 500 * (a - c), 200 * (c - d)]
+      }
+      function lin(hex) { return [1, 3, 5].map(function (i) { return s2l(parseInt(hex.substr(i, 2), 16) / 255) }) }
+      function ks(c) { c = Math.min(Math.max(c, .01), .99); return (1 - c) * (1 - c) / (2 * c) }
+      function kr(k) { return 1 + k - Math.sqrt(k * k + 2 * k) }
+      var PK = PAINTS.map(function (p) { return lin(p[1]).map(ks) }), PS = PAINTS.map(function (p) { return p[2] });
+      function gcd(a, b) { return b ? gcd(b, a % b) : a }
+      var COMPS = {};
+      function comps(k, max) {
+        var key = k + '_' + max; if (COMPS[key]) return COMPS[key]; var out = [];
+        (function rec(s, rem, cur) {
+          if (s === 1) { for (var v = 1; v <= rem; v++) { var c = cur.concat(v); if (c.reduce(gcd) === 1) out.push(c) } return }
+          for (var v = 1; v <= rem - s + 1; v++)rec(s - 1, rem - v, cur.concat(v))
+        })(k, max, []); return COMPS[key] = out
+      }
+      function combos(n, k) { var out = []; (function rec(st, cur) { if (cur.length === k) { out.push(cur.slice()); return } for (var i = st; i < n; i++) { cur.push(i); rec(i + 1, cur); cur.pop() } })(0, []); return out }
+      function bestMix(hex, kmax) {
+        var t = lab.apply(null, lin(hex)), best = { score: 1e9 };
+        for (var k = 1; k <= kmax; k++) {
+          var cs = comps(k, 12), cb = combos(PAINTS.length, k);
+          for (var a = 0; a < cb.length; a++) {
+            var idx = cb[a];
+            for (var b = 0; b < cs.length; b++) {
+              var p = cs[b], Wt = 0, s0 = 0, s1 = 0, s2 = 0, ps = 0;
+              for (var j = 0; j < k; j++) { var w = p[j] * PS[idx[j]], K = PK[idx[j]]; Wt += w; s0 += w * K[0]; s1 += w * K[1]; s2 += w * K[2]; ps += p[j] }
+              var L = lab(kr(s0 / Wt), kr(s1 / Wt), kr(s2 / Wt)), de = Math.hypot(L[0] - t[0], L[1] - t[1], L[2] - t[2]), sc = de + 1.5 * (k - 1) + .05 * ps;
+              if (sc < best.score) best = { score: sc, de: de, idx: idx.slice(), parts: p, rgb: [kr(s0 / Wt), kr(s1 / Wt), kr(s2 / Wt)] }
+            }
+          }
+        }
+        return best
+      }
+      function hexOf(c) { return '#' + [c.r, c.g, c.b].map(function (v) { return v.toString(16).padStart(2, '0') }).join('') }
+      function lum(c) { return .299 * c.r + .587 * c.g + .114 * c.b }
+      function d2(a, b) { var x = a.r - b.r, y = a.g - b.g, z = a.b - b.b; return x * x + y * y + z * z }
+      /* ---------- loading ---------- */
+      function loadImg(file, cb) { if (!file) return; var u = URL.createObjectURL(file), im = new Image(); im.onload = function () { cb(im, file); URL.revokeObjectURL(u) }; im.src = u }
+      $('fImg').onchange = function (e) { loadImg(e.target.files[0], function (im, f) { img = im; skey = 'pbn:' + f.name + ':' + im.naturalWidth; try { store = JSON.parse(localStorage.getItem(skey) || '{}') } catch (x) { store = {} } analyze() }) };
+      $('fTpl').onchange = function (e) { loadImg(e.target.files[0], function (im) { tplImg = im; if (labels) { drawTpl(); autoNumber(false) } }) };
+      function drawTpl() { if (!W || !tplImg) return; tcv.width = W; tcv.height = H; var c = tcv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); c.imageSmoothingQuality = 'high'; c.drawImage(tplImg, 0, 0, W, H); tcv.style.display = $('showNum').checked ? 'block' : 'none' }
+      $('showNum').onchange = function () { tcv.style.display = $('showNum').checked && tplImg ? 'block' : 'none' };
+      function analyze() {
+        if (!img) return;
+        var s = Math.min(1, MAXD / Math.max(img.naturalWidth, img.naturalHeight));
+        W = Math.round(img.naturalWidth * s); H = Math.round(img.naturalHeight * s); cv.width = W; cv.height = H;
+        ctx.imageSmoothingEnabled = false; ctx.drawImage(img, 0, 0, W, H); orig = ctx.getImageData(0, 0, W, H);
+        stage.style.width = W + 'px'; stage.style.height = H + 'px';
+        cluster(); despeck(); finish(); drawTpl(); $('hint').style.display = 'none';
+        if (tplImg) autoNumber(false);
+        resetView(); build(); render(); mixAll()
+      }
+      function cluster() {
+        var d = orig.data, n = W * H, keys = new Int32Array(n), counts = new Map();
+        for (var i = 0; i < n; i++) { var k = (d[i * 4] << 16) | (d[i * 4 + 1] << 8) | d[i * 4 + 2]; keys[i] = k; counts.set(k, (counts.get(k) || 0) + 1) }
+        var tol = +$('tol').value, tol2 = tol * tol, minPx = Math.floor(n * (+$('min').value) / 10000);
+        var ents = Array.from(counts.entries()).sort(function (a, b) { return b[1] - a[1] }), cs = [], map = new Map(), tot = [];
+        ents.forEach(function (e) {
+          var k = e[0], c = { r: k >> 16 & 255, g: k >> 8 & 255, b: k & 255 }, best = -1, bd = 1e18;
+          if (tol > 0) for (var j = 0; j < cs.length; j++) { var dd = d2(c, cs[j]); if (dd <= tol2 && dd < bd) { bd = dd; best = j } }
+          if (best < 0) { cs.push(c); tot.push(0); best = cs.length - 1 } map.set(k, best); tot[best] += e[1]
+        });
+        var big = []; tot.forEach(function (t, j) { if (t >= minPx) big.push(j) });
+        if (!big.length) big = [tot.indexOf(Math.max.apply(null, tot))];
+        var bi = new Map(); big.forEach(function (j, i) { bi.set(j, i) });
+        var fin = new Map();
+        ents.forEach(function (e) {
+          var j = map.get(e[0]), t = bi.get(j);
+          if (t === undefined) { var c = cs[j], bd = 1e18; t = 0; big.forEach(function (bj, m) { var dd = d2(c, cs[bj]); if (dd < bd) { bd = dd; t = m } }) } fin.set(e[0], t)
+        });
+        labels = new Uint16Array(n); for (var i = 0; i < n; i++)labels[i] = fin.get(keys[i]);
+        clusters = big.map(function (j) { return { r: cs[j].r, g: cs[j].g, b: cs[j].b, count: 0 } })
+      }
+      /* remove tiny connected blobs by merging them into their most common neighbour color */
+      function despeck() {
+        var minA = +$('clean').value; if (!minA) return;
+        var n = W * H, seen = new Uint8Array(n), st = new Int32Array(n);
+        for (var s = 0; s < n; s++) {
+          if (seen[s]) continue; var L = labels[s], sp = 0, comp = []; st[sp++] = s; seen[s] = 1;
+          while (sp) {
+            var p = st[--sp]; comp.push(p); var x = p % W, y = (p / W) | 0;
+            if (x > 0 && !seen[p - 1] && labels[p - 1] === L) { seen[p - 1] = 1; st[sp++] = p - 1 }
+            if (x < W - 1 && !seen[p + 1] && labels[p + 1] === L) { seen[p + 1] = 1; st[sp++] = p + 1 }
+            if (y > 0 && !seen[p - W] && labels[p - W] === L) { seen[p - W] = 1; st[sp++] = p - W }
+            if (y < H - 1 && !seen[p + W] && labels[p + W] === L) { seen[p + W] = 1; st[sp++] = p + W }
+          }
+          if (comp.length >= minA) continue;
+          var votes = {}; comp.forEach(function (p) {
+            var x = p % W, y = (p / W) | 0, nb = []; if (x > 0) nb.push(labels[p - 1]); if (x < W - 1) nb.push(labels[p + 1]); if (y > 0) nb.push(labels[p - W]); if (y < H - 1) nb.push(labels[p + W]);
+            nb.forEach(function (v) { if (v !== L) votes[v] = (votes[v] || 0) + 1 })
+          });
+          var bv = -1, bn = 0; for (var v in votes) if (votes[v] > bn) { bn = votes[v]; bv = +v }
+          if (bv >= 0) comp.forEach(function (p) { labels[p] = bv })
+        }
+      }
+      function finish() {
+        var cnt = new Array(clusters.length).fill(0); for (var i = 0; i < labels.length; i++)cnt[labels[i]]++;
+        var order = []; clusters.forEach(function (c, i) { if (cnt[i] > 0) { c.count = cnt[i]; order.push(i) } });
+        order.sort(function (a, b) { return clusters[b].count - clusters[a].count });
+        var lut = new Uint16Array(clusters.length); order.forEach(function (o, i) { lut[o] = i });
+        for (var i = 0; i < labels.length; i++)labels[i] = lut[labels[i]];
+        clusters = order.map(function (o) { return clusters[o] }); sel.clear();
+        clusters.forEach(function (c) { c.hex = hexOf(c); var s = store[c.hex] || {}; c.num = s.n || 0; c.man = !!s.m; c.done = !!s.done })
+      }
+      /* ---------- read the printed numbers from the template, using the painted regions as a guide ---------- */
+      var FONT_T = null;
+      function feat(m, w, h) {
+        var a = document.createElement('canvas'); a.width = w; a.height = h; var c = a.getContext('2d'), im = c.createImageData(w, h);
+        for (var i = 0; i < w * h; i++) { var v = m[i] ? 255 : 0; im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255 }
+        c.putImageData(im, 0, 0); var b = document.createElement('canvas'); b.width = 28; b.height = 40; var d = b.getContext('2d'); d.imageSmoothingQuality = 'high'; d.drawImage(a, 0, 0, 28, 40);
+        var px = d.getImageData(0, 0, 28, 40).data, f = new Float32Array(1120); for (var i = 0; i < 1120; i++)f[i] = px[i * 4] / 255; return f
+      }
+      function fontTemplates() {
+        FONT_T = [];
+        '0123456789'.split('').forEach(function (d) {
+          var a = document.createElement('canvas'); a.width = a.height = 200; var c = a.getContext('2d'); c.fillStyle = '#000'; c.fillRect(0, 0, 200, 200); c.fillStyle = '#fff'; c.font = 'bold 120px Arial,"Liberation Sans",Helvetica,sans-serif'; c.textBaseline = 'top'; c.fillText(d, 40, 20);
+          var im = c.getImageData(0, 0, 200, 200).data, x0 = 200, y0 = 200, x1 = 0, y1 = 0, x, y;
+          for (y = 0; y < 200; y++)for (x = 0; x < 200; x++)if (im[(y * 200 + x) * 4] > 128) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y }
+          var w = x1 - x0 + 1, h = y1 - y0 + 1, m = new Uint8Array(w * h); for (y = y0; y <= y1; y++)for (x = x0; x <= x1; x++)m[(y - y0) * w + x - x0] = im[(y * 200 + x) * 4] > 128 ? 1 : 0;
+          FONT_T.push({ d: d, f: feat(m, w, h) })
+        })
+      }
+      function fdist(a, b) { var s = 0; for (var i = 0; i < 1120; i++)s += Math.abs(a[i] - b[i]); return s / 1120 }
+      function nearest(f, set) { var bd = 9, bg = ''; set.forEach(function (e) { var d = fdist(f, e.f); if (d < bd) { bd = d; bg = e.d } }); return { d: bg, s: bd } }
+      function autoNumber(reset) {
+        if (!tplImg || !labels) return;
+        var t = tcv.getContext('2d').getImageData(0, 0, W, H).data, n = W * H, r = 3, cand = new Uint8Array(n), x, y;
+        /* template-black pixels that sit well inside one painted region (so border lines drop out) */
+        for (y = r; y < H - r; y++)for (x = r; x < W - r; x++) {
+          var i = y * W + x, q = i * 4; if ((t[q] + t[q + 1] + t[q + 2]) / 3 >= 128) continue;
+          var L = labels[i]; if (labels[i - r] === L && labels[i + r] === L && labels[i - r * W] === L && labels[i + r * W] === L) cand[i] = 1
+        }
+        var seen = new Uint8Array(n), st = new Int32Array(n), blobs = [];
+        for (var s = 0; s < n; s++) {
+          if (!cand[s] || seen[s]) continue; var sp = 0, pix = [], x0 = W, y0 = H, x1 = 0, y1 = 0; st[sp++] = s; seen[s] = 1;
+          while (sp) {
+            var p = st[--sp]; pix.push(p); var px = p % W, py = Math.floor(p / W); if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
+            for (var dy = -1; dy <= 1; dy++)for (var dx = -1; dx <= 1; dx++) { var xx = px + dx, yy = py + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; var pp = yy * W + xx; if (cand[pp] && !seen[pp]) { seen[pp] = 1; st[sp++] = pp } }
+          }
+          if (pix.length >= 20) blobs.push({ pix: pix, x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, L: labels[s] })
+        }
+        /* digits are the most common blob height */
+        var hist = new Array(320).fill(0); blobs.forEach(function (b) { if (b.h >= 10 && b.h < 300) hist[b.h]++ });
+        var dh = 0, bs = 0; for (var h = 10; h < 298; h++) { var s2 = hist[h - 2] + hist[h - 1] + hist[h] + hist[h + 1] + hist[h + 2]; if (s2 > bs) { bs = s2; dh = h } }
+        if (!dh) { note = ' No digits found in the template.'; render(); return }
+        blobs = blobs.filter(function (b) { return b.h >= .7 * dh && b.h <= 1.35 * dh && b.w <= b.h });
+        blobs.forEach(function (b) { var m = new Uint8Array(b.w * b.h); b.pix.forEach(function (p) { m[(Math.floor(p / W) - b.y) * b.w + (p % W - b.x)] = 1 }); b.f = feat(m, b.w, b.h); b.pix = null });
+        if (!FONT_T) fontTemplates();
+        var ex = []; blobs.forEach(function (b) { var rr = nearest(b.f, FONT_T); if (rr.s < .1 && ex.length < 150) ex.push({ d: rr.d, f: b.f }) });
+        var all = FONT_T.concat(ex);
+        blobs.forEach(function (b) { var rr = nearest(b.f, all); b.d = rr.d; b.s = rr.s });
+        var gl = blobs.filter(function (b) { return b.s < .17 }).sort(function (a, b) { return a.x - b.x });
+        var maxn = +$('maxn').value || 19, votes = clusters.map(function () { return {} }), used = new Set();
+        gl.forEach(function (a, i) {
+          if (used.has(i)) return; used.add(i); var txt = a.d, pj = -1, bg = 1e9;
+          for (var j = i + 1; j < gl.length; j++) {
+            if (used.has(j)) continue; var b = gl[j]; if (b.L !== a.L) continue; var gap = b.x - (a.x + a.w); if (gap > .6 * a.h) break; var v2 = +(a.d + b.d);
+            if (a.d !== '0' && gap >= -2 && Math.abs(a.h - b.h) <= .15 * a.h && Math.abs(a.y - b.y) <= .2 * a.h && gap < bg && v2 >= 1 && v2 <= maxn) { bg = gap; pj = j }
+          }
+          if (pj >= 0) { used.add(pj); txt += gl[pj].d }
+          var v = +txt; if (v < 1 || v > maxn) return; votes[a.L][v] = (votes[a.L][v] || 0) + (1 - a.s / .17)
+        });
+        /* unique assignment: strongest (color, number) pairs first; each number and each color used once */
+        clusters.forEach(function (c) { if (reset) c.man = false; if (!c.man) c.num = 0 });
+        var usedN = new Set(), doneC = new Set(), pairs = [];
+        clusters.forEach(function (c, i) { if (c.man && c.num) { usedN.add(c.num); doneC.add(i) } });
+        votes.forEach(function (vs, i) { for (var v in vs) pairs.push([vs[v], i, +v]) });
+        pairs.sort(function (a, b) { return b[0] - a[0] });
+        pairs.forEach(function (p) { if (doneC.has(p[1]) || usedN.has(p[2])) return; clusters[p[1]].num = p[2]; doneC.add(p[1]); usedN.add(p[2]) });
+        var un = clusters.filter(function (c) { return !c.num }).length;
+        note = ' Auto-numbered ' + (clusters.length - un) + ' of ' + clusters.length + ' colors' + (un ? ' (' + un + ' left without a number; likely specks or outline lines).' : '.');
+        save(); build(); render()
+      }
+      function save() { store = {}; clusters.forEach(function (c) { if (c.num || c.done) store[c.hex] = { n: c.num, done: c.done, m: c.man ? 1 : 0 } }); try { localStorage.setItem(skey, JSON.stringify(store)) } catch (e) { } }
+      /* ---------- rendering ---------- */
+      function render() {
+        if (!orig) return; var o = ctx.createImageData(W, H), s = orig.data, p = o.data, n = W * H, any = sel.size > 0;
+        var dark = matchMedia('(prefers-color-scheme: dark)').matches, bg = dark ? 26 : 236, mark = $('mode').value === 'mark', on = new Uint8Array(clusters.length); sel.forEach(function (i) { on[i] = 1 });
+        for (var i = 0; i < n; i++) {
+          var q = i * 4, r = s[q], g = s[q + 1], b = s[q + 2];
+          if (any) {
+            if (on[labels[i]]) { if (mark) { r = 255; g = 0; b = 212 } }
+            else if (!mark) { r = r * .18 + bg * .82; g = g * .18 + bg * .82; b = b * .18 + bg * .82 }
+            else { var l = .3 * r + .59 * g + .11 * b; r = g = b = l * .6 + bg * .4 }
+          }
+          p[q] = r; p[q + 1] = g; p[q + 2] = b; p[q + 3] = 255
+        }
+        ctx.putImageData(o, 0, 0);
+        document.querySelectorAll('.row').forEach(function (el) { el.classList.toggle('on', sel.has(+el.dataset.i)) });
+        var t = clusters.length + ' colors in ' + W + '×' + H + '. ';
+        var dn = clusters.filter(function (c) { return c.done }).length; t += dn + ' done. ';
+        if (sel.size) t += 'Selected: ' + Array.from(sel).map(function (i) { return clusters[i].num ? '#' + clusters[i].num : 'unnumbered' }).join(', ');
+        $('info').textContent = t + note
+      }
+      function build() {
+        list.innerHTML = '';
+        var ord = clusters.map(function (c, i) { return i }).sort(function (a, b) { var A = clusters[a].num || 999, B = clusters[b].num || 999; return A - B || clusters[b].count - clusters[a].count });
+        curOrder = ord; var cn = {}; clusters.forEach(function (c) { if (c.num) cn[c.num] = (cn[c.num] || 0) + 1 });
+        ord.forEach(function (i) {
+          var c = clusters[i], r = document.createElement('div'); r.className = 'row' + (c.done ? ' done' : ''); r.dataset.i = i;
+          r.innerHTML = '<input type="checkbox" title="Done painting this color"' + (c.done ? ' checked' : '') + '><span class="chip" style="background:' + c.hex + '"></span><input type="number" min="1" max="99" placeholder="#" class="' + (c.num && cn[c.num] > 1 ? 'dup' : '') + '" value="' + (c.num || '') + '" title="Paint-by-number number"><div class="rec" id="rec' + i + '">' + recHTML(c) + '</div>';
+          var cb = r.children[0], chip = r.children[1], nm = r.children[2];
+          cb.onchange = function () { c.done = cb.checked; r.classList.toggle('done', c.done); save(); render() };
+          chip.onclick = function (e) { pick(i, e.shiftKey || e.ctrlKey || e.metaKey) };
+          nm.onchange = function () { c.num = Math.max(0, Math.min(99, +nm.value || 0)); c.man = true; save(); build(); render() };
+          list.appendChild(r)
+        })
+      }
+      function recHTML(c) {
+        var h = '<b>' + c.hex.toUpperCase() + '</b> · ' + (c.count / (W * H) * 100).toFixed(1) + '%';
+        if (!c.rec) return h + '<small>mixing…</small>' + xb(c);
+        var R = c.rec, tot = R.parts.reduce(function (a, b) { return a + b }, 0);
+        var parts = R.idx.map(function (pi, j) { return R.parts[j] + ' part' + (R.parts[j] > 1 ? 's' : '') + ' ' + PAINTS[pi][0] }).join(' + ');
+        var pct = R.idx.map(function (pi, j) { return Math.round(100 * R.parts[j] / tot) + '% ' + PAINTS[pi][0] }).join(', ');
+        var ph = '#' + R.rgb.map(function (v) { return Math.round(l2s(v) * 255).toString(16).padStart(2, '0') }).join('');
+        return h + '<br>' + parts + '<small>' + pct + '</small><small>predicted ' + ph.toUpperCase() + ' · ΔE ' + R.de.toFixed(1) + '</small>' + xb(c)
+      }
+      function xb(c) { return '<button class="xp" data-x="' + clusters.indexOf(c) + '">⤢ Expand</button>' }
+      function mixAll() {
+        var g = ++gen, i = 0, k = +$('kmax').value;
+        (function step() {
+          if (g !== gen || i >= clusters.length) return; var c = clusters[i];
+          if (!c.rec || c.rec.k !== k) { c.rec = bestMix(c.hex, k); c.rec.k = k }
+          var el = $('rec' + i); if (el) el.innerHTML = recHTML(c); i++; setTimeout(step, 0)
+        })()
+      }
+      $('kmax').onchange = function () { clusters.forEach(function (c) { c.rec = null }); build(); mixAll() };
+      function pick(i, add) {
+        if (add) { sel.has(i) ? sel.delete(i) : sel.add(i) } else if (sel.size === 1 && sel.has(i)) sel.clear(); else { sel.clear(); sel.add(i) }
+        render(); var el = list.querySelector('.row.on'); if (el) el.scrollIntoView({ block: 'nearest' })
+      }
+      /* ---------- pan / zoom / click ---------- */
+      function applyT() { stage.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + scale + ')' }
+      function resetView() { if (!W) return; scale = Math.min(view.clientWidth / W, view.clientHeight / H); tx = (view.clientWidth - W * scale) / 2; ty = (view.clientHeight - H * scale) / 2; applyT() }
+      var drag = null, moved = false;
+      view.onmousedown = function (e) { drag = { x: e.clientX - tx, y: e.clientY - ty }; moved = false; view.style.cursor = 'grabbing' };
+      addEventListener('mousemove', function (e) { if (!drag) return; if (Math.abs(e.clientX - tx - drag.x) > 3 || Math.abs(e.clientY - ty - drag.y) > 3) moved = true; tx = e.clientX - drag.x; ty = e.clientY - drag.y; applyT() });
+      addEventListener('mouseup', function (e) {
+        view.style.cursor = 'grab'; if (drag && !moved && labels && view.contains(e.target)) {
+          var r = view.getBoundingClientRect(), x = Math.floor((e.clientX - r.left - tx) / scale), y = Math.floor((e.clientY - r.top - ty) / scale);
+          if (x >= 0 && y >= 0 && x < W && y < H) pick(labels[y * W + x], e.shiftKey || e.ctrlKey || e.metaKey)
+        } drag = null
+      });
+      view.onwheel = function (e) {
+        e.preventDefault(); var r = view.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, k = e.deltaY < 0 ? 1.2 : 1 / 1.2, ns = Math.min(Math.max(scale * k, .05), 40);
+        tx = mx - (mx - tx) * ns / scale; ty = my - (my - ty) * ns / scale; scale = ns; applyT()
+      };
+      $('reset').onclick = resetView; $('clear').onclick = function () { sel.clear(); render() }; $('mode').onchange = render;
+      addEventListener('resize', resetView);
+      /* type a number to jump to that color */
+      var typed = '', tt = null;
+      addEventListener('keydown', function (e) {
+        if (fs.style.display === 'flex') { if (e.key === 'Escape') closeFs(); else if (e.key === 'ArrowRight') stepFs(1); else if (e.key === 'ArrowLeft') stepFs(-1); return } if (e.target.tagName === 'INPUT') return;
+        if (e.key === 'Escape') { sel.clear(); render(); return }
+        if (/^[0-9]$/.test(e.key)) {
+          typed = (typed + e.key).slice(-2); clearTimeout(tt); tt = setTimeout(function () { typed = '' }, 900);
+          var n = +typed, i = clusters.findIndex(function (c) { return c.num === n }); if (i < 0 && typed.length > 1) { typed = e.key; n = +typed; i = clusters.findIndex(function (c) { return c.num === n }) }
+          if (i >= 0) { sel.clear(); sel.add(i); render(); var el = list.querySelector('.row.on'); if (el) el.scrollIntoView({ block: 'nearest' }) }
+        }
+      });
+      /* ---------- big color view for comparing against a mixed swatch ---------- */
+      var fs = $('fs'), fsI = -1;
+      function openFs(i) {
+        fsI = i; var c = clusters[i], tc = lum(c) > 140 ? '#000' : '#fff', tmp = $('rec' + i).cloneNode(true), b = tmp.querySelector('.xp'); if (b) b.remove();
+        fs.style.background = c.hex; fs.style.color = tc; fs.style.display = 'flex';
+        fs.innerHTML = '<div class="bar"><div class="txt"><div class="big">' + (c.num ? '#' + c.num : '–') + '</div><div class="rec">' + tmp.innerHTML + '</div></div><div><button id="fsP">◀ Prev</button> <button id="fsN">Next ▶</button> <button id="fsD">' + (c.done ? 'Mark not done' : 'Mark done') + '</button> <button id="fsX">Close (Esc)</button></div></div>';
+        $('fsP').onclick = function () { stepFs(-1) }; $('fsN').onclick = function () { stepFs(1) }; $('fsX').onclick = closeFs;
+        $('fsD').onclick = function () { c.done = !c.done; save(); build(); render(); openFs(i) }
+      }
+      function closeFs() { fs.style.display = 'none'; fs.innerHTML = '' }
+      function stepFs(d) { var p = curOrder.indexOf(fsI), L = curOrder.length; if (p < 0 || !L) return; openFs(curOrder[(p + d + L) % L]) }
+      list.onclick = function (e) { var b = e.target.closest && e.target.closest('.xp'); if (b) openFs(+b.dataset.x) };
+      $('redo').onclick = function () { autoNumber(true) };
+      ['tol', 'min', 'clean'].forEach(function (id) {
+        var el = $(id);
+        el.oninput = function () { $('tolv').textContent = $('tol').value; $('minv').textContent = ($('min').value / 100).toFixed(2) + '%'; $('cleanv').textContent = $('clean').value };
+        el.onchange = function () { if (img) analyze() }
+      });
+    })();
+  </script>
+</body>
+
+</html>
