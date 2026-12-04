@@ -39,6 +39,38 @@
       --accent: #7fb0e0
     }
 
+    #prog {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--line)
+    }
+
+    #prog .lbl {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--mute);
+      margin-bottom: 4px
+    }
+
+    #prog .lbl b {
+      color: var(--ink)
+    }
+
+    #prog .track {
+      height: 10px;
+      border-radius: 5px;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      overflow: hidden
+    }
+
+    #prog .fill {
+      height: 100%;
+      width: 0;
+      background: var(--accent);
+      transition: width .25s
+    }
+
     * {
       box-sizing: border-box
     }
@@ -368,6 +400,12 @@
         template.<br>Wheel = zoom, drag = pan, click = select a color. Type a number to jump to it.</div>
     </div>
     <aside>
+      <div id="prog" hidden>
+        <div class="lbl"><span id="progTxt"></span><b id="progPct"></b></div>
+        <div class="track">
+          <div class="fill" id="progFill"></div>
+        </div>
+      </div>
       <div id="info">No image loaded.</div>
       <div id="list"></div>
     </aside>
@@ -624,6 +662,13 @@
         ctx.putImageData(o, 0, 0);
         document.querySelectorAll('.row').forEach(function (el) { el.classList.toggle('on', sel.has(+el.dataset.i)) });
         var dn = clusters.filter(function (c) { return c.done }).length, L = ['<b>' + clusters.length + ' colors</b> · ' + W + '×' + H, dn + ' of ' + clusters.length + ' done'].concat(note);
+        var totPx = W * H, donePx = 0;
+        clusters.forEach(function (c) { if (c.done) donePx += c.count });
+        var pct = totPx ? donePx / totPx * 100 : 0;
+        $('prog').hidden = false;
+        $('progFill').style.width = pct + '%';
+        $('progPct').textContent = pct.toFixed(1) + '%';
+        $('progTxt').textContent = dn + ' of ' + clusters.length + ' colors done';
         if (sel.size) L.push('Selected: ' + Array.from(sel).map(function (i) { return clusters[i].num ? '#' + clusters[i].num : 'unnumbered' }).join(', '));
         $('info').innerHTML = L.map(function (x) { return '<div>' + x + '</div>' }).join('')
       }
@@ -715,6 +760,7 @@
           gen++; closeFs(); img = null; tplImg = null; orig = null; labels = null; clusters = []; sel.clear(); W = 0; H = 0; note = []; curOrder = [];
           cv.width = 1; cv.height = 1; tcv.width = 1; tcv.height = 1; tcv.style.display = 'none'; stage.style.width = ''; stage.style.height = '';
           $('fImg').value = ''; $('fTpl').value = ''; list.innerHTML = ''; $('hint').style.display = ''; $('info').textContent = 'No image loaded.'
+          $('prog').hidden = true;
         })
       };
       $('resetOpt').onclick = function () {
