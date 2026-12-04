@@ -384,6 +384,7 @@
       <label>Show <select id="mode">
           <option value="dim">Dim others</option>
           <option value="mark" selected>Magenta</option>
+          <option value="paint">Painting</option>
         </select></label>
       <label><input type="checkbox" id="showNum"> Numbers</label>
       <label>Paints/mix <select id="kmax">
@@ -421,6 +422,7 @@
       var $ = function (i) { return document.getElementById(i) };
       var cv = $('cv'), ctx = cv.getContext('2d', { willReadFrequently: true }), tcv = $('tcv'), view = $('view'), stage = $('stage'), list = $('list');
       var W = 0, H = 0, orig = null, labels = null, clusters = [], sel = new Set(), img = null, tplImg = null, store = {}, skey = '', gen = 0, scale = 1, tx = 0, ty = 0, MAXD = 2400, curOrder = [], note = [];
+      var regs = null, rset = new Set();
       var PAINTS = [["Titanium White", "#F5F5F2", 5], ["Mars Black", "#1C1C1C", 2], ["Cadmium Red Medium Hue", "#D9231E", 1], ["Cadmium Orange Hue", "#F25A1E", 1], ["Alizarin Crimson Hue", "#8A1C3C", 1.5], ["Prussian Blue Hue", "#14284B", 2.5], ["Lemon Yellow", "#F5E11C", 1], ["Cadmium Yellow", "#FFC20E", 1], ["Deep Yellow", "#F2A900", 1], ["Yellow Ochre", "#C68E17", .8], ["Orange Red", "#F0481E", 1], ["Vermilion", "#E34234", 1], ["Scarlet", "#E02525", 1], ["Crimson Red", "#B01030", 1.2], ["Magenta", "#C2185B", 1.5], ["Light Green", "#6DBE45", 1], ["Sap Green", "#3F6B2A", 1], ["Hooker’s Green", "#2F5D34", 1.5], ["Viridian", "#1B6B54", 1.5], ["Phthalo Green", "#0B5B45", 3], ["Sky Blue", "#6BB6E8", 1], ["Cerulean Blue", "#2A8FC4", 1], ["Cobalt Blue", "#2E5FA8", 1], ["Ultramarine Blue", "#1F2F8F", 1.5], ["Phthalo Blue", "#0D2B5E", 3], ["Pale Purple", "#B9A4D4", 1], ["Purple", "#6A3C93", 1.5], ["Burnt Sienna", "#7A3B1D", .8], ["Burnt Umber", "#3E2A1E", 1], ["Payne’s Grey", "#3A4452", 1.5], ["Lamp Black", "#1A1A1A", 2]];
       /* ---------- color math (same Kubelka-Munk idea as paint_mixer.py) ---------- */
       function s2l(c) { return c <= .04045 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4) }
@@ -464,12 +466,12 @@
       function d2(a, b) { var x = a.r - b.r, y = a.g - b.g, z = a.b - b.b; return x * x + y * y + z * z }
       /* ---------- loading ---------- */
       function loadImg(file, cb) { if (!file) return; var u = URL.createObjectURL(file), im = new Image(); im.onload = function () { cb(im, file); URL.revokeObjectURL(u) }; im.src = u }
-      $('fImg').onchange = function (e) { loadImg(e.target.files[0], function (im, f) { img = im; skey = 'pbn:' + f.name + ':' + im.naturalWidth; try { store = JSON.parse(localStorage.getItem(skey) || '{}') } catch (x) { store = {} } analyze(true) }) };
+      $('fImg').onchange = function (e) { loadImg(e.target.files[0], function (im, f) { img = im; skey = 'pbn:' + f.name + ':' + im.naturalWidth; try { store = JSON.parse(localStorage.getItem(skey) || '{}') } catch (x) { store = {} } try { rset = new Set(JSON.parse(localStorage.getItem(skey + ':r') || '[]')) } catch (x) { rset = new Set() } analyze(true) }) };
       $('fTpl').onchange = function (e) { loadImg(e.target.files[0], function (im) { tplImg = im; if (img) analyze(true) }) };
       function drawTpl() { if (!W || !tplImg) return; tcv.width = W; tcv.height = H; var c = tcv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); c.imageSmoothingQuality = 'high'; c.drawImage(tplImg, 0, 0, W, H); tcv.style.display = $('showNum').checked ? 'block' : 'none' }
       $('showNum').onchange = function () { tcv.style.display = $('showNum').checked && tplImg ? 'block' : 'none' };
       function analyze(fresh) {
-        if (!img) return;
+        if (!img) return; regs = null;
         var s = Math.min(1, MAXD / Math.max(img.naturalWidth, img.naturalHeight));
         W = Math.round(img.naturalWidth * s); H = Math.round(img.naturalHeight * s); cv.width = W; cv.height = H;
         ctx.imageSmoothingEnabled = false; ctx.drawImage(img, 0, 0, W, H); orig = ctx.getImageData(0, 0, W, H);
@@ -621,7 +623,7 @@
         if (keep.indexOf(true) < 0) keep[0] = true;
         var rescued = 0; clusters.forEach(function (c, k) { if (c.count < minPx && keep[k]) rescued++ });
         var mp = clusters.map(function (c, k) { if (keep[k]) return k; var bd = 1e18, bj = 0; clusters.forEach(function (o, j) { if (keep[j]) { var dd = d2(c, o); if (dd < bd) { bd = dd; bj = j } } }); return bj });
-        if (mp.some(function (m, k) { return m !== k })) {
+        if (mp.some(function (m, k) { regs = null; return m !== k })) {
           for (i = 0; i < n; i++)labels[i] = mp[labels[i]];
           var nv = clusters.map(function () { return {} }); votes.forEach(function (vs, k) { for (var q in vs) nv[mp[k]][q] = (nv[mp[k]][q] || 0) + vs[q] });
           despeck(); votes = reindex(nv)
@@ -646,13 +648,59 @@
         save(); build(); render()
       }
       function save() { store = {}; clusters.forEach(function (c) { if (c.num || c.done) store[c.hex] = { n: c.num, done: c.done, m: c.man ? 1 : 0 } }); try { localStorage.setItem(skey, JSON.stringify(store)) } catch (e) { } }
+      /* ---------- painting mode: per-region progress ---------- */
+      function saveRegs() { try { localStorage.setItem(skey + ':r', JSON.stringify(Array.from(rset))) } catch (e) { } }
+      function ensureRegions() {
+        if (regs || !labels) return regs;
+        var n = W * H, ro = new Int32Array(n).fill(-1), st = new Int32Array(n), rl = [], rs = [];
+        for (var s = 0; s < n; s++) {
+          if (ro[s] >= 0) continue;
+          var L = labels[s], id = rl.length, sp = 0; rl.push(L); rs.push(s); st[sp++] = s; ro[s] = id;
+          while (sp) {
+            var p = st[--sp], x = p % W;
+            if (x > 0 && ro[p - 1] < 0 && labels[p - 1] === L) { ro[p - 1] = id; st[sp++] = p - 1 }
+            if (x < W - 1 && ro[p + 1] < 0 && labels[p + 1] === L) { ro[p + 1] = id; st[sp++] = p + 1 }
+            if (p >= W && ro[p - W] < 0 && labels[p - W] === L) { ro[p - W] = id; st[sp++] = p - W }
+            if (p < n - W && ro[p + W] < 0 && labels[p + W] === L) { ro[p + W] = id; st[sp++] = p + W }
+          }
+        }
+        var rd = new Uint8Array(rl.length);
+        for (var r = 0; r < rl.length; r++) {
+          var c = clusters[rl[r]], k = c.hex + ':' + rs[r];
+          if (c.done) { rset.add(k); rd[r] = 1 } else rd[r] = rset.has(k) ? 1 : 0
+        }
+        return regs = { ro: ro, rl: rl, rs: rs, rd: rd }
+      }
+      /* checkbox / "Mark done" -> mark every region of that color */
+      function setClusterRegions(L, v) {
+        var R = ensureRegions(); if (!R) return;
+        for (var r = 0; r < R.rl.length; r++) if (R.rl[r] === L) {
+          R.rd[r] = v ? 1 : 0; var k = clusters[L].hex + ':' + R.rs[r]; if (v) rset.add(k); else rset.delete(k)
+        }
+        saveRegs()
+      }
+      /* click on a region of a selected color: finished <-> not finished */
+      function toggleRegion(r) {
+        var R = ensureRegions(), L = R.rl[r], k = clusters[L].hex + ':' + R.rs[r];
+        if (R.rd[r]) { R.rd[r] = 0; rset.delete(k) } else { R.rd[r] = 1; rset.add(k) }
+        var all = true; for (var q = 0; q < R.rl.length; q++) if (R.rl[q] === L && !R.rd[q]) { all = false; break }
+        clusters[L].done = all;
+        var row = list.querySelector('.row[data-i="' + L + '"]'); if (row) { row.classList.toggle('done', all); row.children[0].checked = all }
+        save(); saveRegs(); render()
+      }
       /* ---------- rendering ---------- */
       function render() {
         if (!orig) return; var o = ctx.createImageData(W, H), s = orig.data, p = o.data, n = W * H, any = sel.size > 0;
-        var dark = matchMedia('(prefers-color-scheme: dark)').matches, bg = dark ? 26 : 236, mark = $('mode').value === 'mark', on = new Uint8Array(clusters.length); sel.forEach(function (i) { on[i] = 1 });
+        var dark = matchMedia('(prefers-color-scheme: dark)').matches, bg = dark ? 26 : 236, mode = $('mode').value, mark = mode === 'mark', paint = mode === 'paint', on = new Uint8Array(clusters.length); sel.forEach(function (i) { on[i] = 1 });
+        var R = paint ? ensureRegions() : null, blank = dark ? 34 : 250;
         for (var i = 0; i < n; i++) {
           var q = i * 4, r = s[q], g = s[q + 1], b = s[q + 2];
-          if (any) {
+          if (paint) {
+            var lb = labels[i];
+            if (R.rd[R.ro[i]]) { if (any && !on[lb]) { r = r * .3 + blank * .7; g = g * .3 + blank * .7; b = b * .3 + blank * .7 } }
+            else if (on[lb]) { r = 255; g = 0; b = 212 }
+            else { r = g = b = blank }
+          } else if (any) {
             if (on[labels[i]]) { if (mark) { r = 255; g = 0; b = 212 } }
             else if (!mark) { r = r * .18 + bg * .82; g = g * .18 + bg * .82; b = b * .18 + bg * .82 }
             else { var l = .3 * r + .59 * g + .11 * b; r = g = b = l * .6 + bg * .4 }
@@ -670,6 +718,10 @@
         $('progPct').textContent = pct.toFixed(1) + '%';
         $('progTxt').textContent = dn + ' of ' + clusters.length + ' colors done';
         if (sel.size) L.push('Selected: ' + Array.from(sel).map(function (i) { return clusters[i].num ? '#' + clusters[i].num : 'unnumbered' }).join(', '));
+        if (paint && sel.size) sel.forEach(function (i) {
+          var t = 0, d = 0; for (var k = 0; k < R.rl.length; k++) if (R.rl[k] === i) { t++; if (R.rd[k]) d++ }
+          L.push((clusters[i].num ? '#' + clusters[i].num : 'Unnumbered') + ': <b>' + d + ' of ' + t + '</b> regions painted')
+        });
         $('info').innerHTML = L.map(function (x) { return '<div>' + x + '</div>' }).join('')
       }
       function build() {
@@ -680,7 +732,7 @@
           var c = clusters[i], r = document.createElement('div'); r.className = 'row' + (c.done ? ' done' : ''); r.dataset.i = i;
           r.innerHTML = '<input type="checkbox" title="Done painting this color"' + (c.done ? ' checked' : '') + '><span class="chip" style="background:' + c.hex + '"></span><input type="number" min="1" max="99" placeholder="#" class="' + (c.num && cn[c.num] > 1 ? 'dup' : '') + '" value="' + (c.num || '') + '" title="Paint-by-number number"><div class="rec" id="rec' + i + '">' + recHTML(c) + '</div>';
           var cb = r.children[0], chip = r.children[1], nm = r.children[2];
-          cb.onchange = function () { c.done = cb.checked; r.classList.toggle('done', c.done); save(); render() };
+          cb.onchange = function () { c.done = cb.checked; r.classList.toggle('done', c.done); setClusterRegions(i, c.done); save(); render() };
           chip.onclick = function (e) { pick(i, e.shiftKey || e.ctrlKey || e.metaKey) };
           nm.onchange = function () { c.num = Math.max(0, Math.min(99, +nm.value || 0)); c.man = true; save(); build(); render() };
           list.appendChild(r)
@@ -718,7 +770,14 @@
       addEventListener('mouseup', function (e) {
         view.style.cursor = 'grab'; if (drag && !moved && labels && view.contains(e.target)) {
           var r = view.getBoundingClientRect(), x = Math.floor((e.clientX - r.left - tx) / scale), y = Math.floor((e.clientY - r.top - ty) / scale);
-          if (x >= 0 && y >= 0 && x < W && y < H) pick(labels[y * W + x], e.shiftKey || e.ctrlKey || e.metaKey)
+          if (x >= 0 && y >= 0 && x < W && y < H) {
+            var lb = labels[y * W + x];
+            if ($('mode').value === 'paint' && sel.size) {
+              if (sel.has(lb)) toggleRegion(ensureRegions().ro[y * W + x]);
+              /* else: ignore clicks on other colors while painting */
+            }
+            else pick(lb, e.shiftKey || e.ctrlKey || e.metaKey)
+          }
         } drag = null
       });
       view.onwheel = function (e) {
@@ -745,7 +804,7 @@
         fs.style.background = c.hex; fs.style.color = tc; fs.style.display = 'flex';
         fs.innerHTML = '<div class="bar"><div class="txt"><div class="big">' + (c.num ? '#' + c.num : '–') + '</div><div class="rec">' + tmp.innerHTML + '</div></div><div><button id="fsP">◀ Prev</button> <button id="fsN">Next ▶</button> <button id="fsD">' + (c.done ? 'Mark not done' : 'Mark done') + '</button> <button id="fsX">Close (Esc)</button></div></div>';
         $('fsP').onclick = function () { stepFs(-1) }; $('fsN').onclick = function () { stepFs(1) }; $('fsX').onclick = closeFs;
-        $('fsD').onclick = function () { c.done = !c.done; save(); build(); render(); openFs(i) }
+        $('fsD').onclick = function () { c.done = !c.done; setClusterRegions(i, c.done); save(); build(); render(); openFs(i) }
       }
       function closeFs() { fs.style.display = 'none'; fs.innerHTML = '' }
       function stepFs(d) { var p = curOrder.indexOf(fsI), L = curOrder.length; if (p < 0 || !L) return; openFs(curOrder[(p + d + L) % L]) }
