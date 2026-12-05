@@ -1,42 +1,34 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>PBN Studio</title>
-  <link rel="icon" type="image/png" href="paint-icon.png">
+  <link rel="icon" type="image/png" sizes="96x96" href="assets/favicon-96x96.png">
+  <link rel="shortcut icon" href="assets/favicon.ico">
   <style>
     :root {
+      --bg: #17191c;
+      --panel: #202327;
+      --ink: #eceae6;
+      --mute: #9a9ea5;
+      --line: #34383e;
+      --accent: #7fb0e0;
+      color-scheme: dark;
+      box-sizing: border-box;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px)
+    }
+
+    :root[data-theme="light"] {
       --bg: #f3f1ee;
       --panel: #fff;
       --ink: #1d1f23;
       --mute: #6b6f76;
       --line: #d9d6d0;
       --accent: #2f5d8a;
-      box-sizing: border-box;
-      padding-top: env(safe-area-inset-top, 0px);
-      padding-bottom: env(safe-area-inset-bottom, 0px)
-    }
-
-    @media (prefers-color-scheme:dark) {
-      :root:not([data-theme="light"]) {
-        --bg: #17191c;
-        --panel: #202327;
-        --ink: #eceae6;
-        --mute: #9a9ea5;
-        --line: #34383e;
-        --accent: #7fb0e0
-      }
-    }
-
-    :root[data-theme="dark"] {
-      --bg: #17191c;
-      --panel: #202327;
-      --ink: #eceae6;
-      --mute: #9a9ea5;
-      --line: #34383e;
-      --accent: #7fb0e0
+      color-scheme: light
     }
 
     #prog {
@@ -93,7 +85,7 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-      padding: 8px 12px;
+      padding: 10px 24px;
       border-bottom: 1px solid var(--line);
       background: var(--panel)
     }
@@ -106,8 +98,17 @@
     }
 
     h1 {
-      font-size: 16px;
-      margin: 0 6px 0 0
+      font-size: 26px;
+      margin: 0 40px 0 0;
+      display: flex;
+      align-items: center;
+      gap: 10px
+    }
+
+    .logo {
+      width: 36px;
+      height: 36px;
+      object-fit: contain
     }
 
     label {
@@ -209,8 +210,6 @@
     }
 
     #list {
-      overflow: auto;
-      flex: 1;
       padding: 6px
     }
 
@@ -264,17 +263,102 @@
       color: var(--mute)
     }
 
+    .cw {
+      margin-bottom: 5px
+    }
+
+    .cw .row {
+      margin-bottom: 0;
+      cursor: pointer;
+      grid-template-columns: auto 40px 54px 1fr
+    }
+
+    .sc {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px
+    }
+
     .xp {
-      margin-top: 4px;
-      padding: 2px 8px;
+      width: 38px;
+      padding: 1px 0;
+      font-size: 13px;
+      line-height: 1.2
+    }
+
+    .rh {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px
+    }
+
+    .rec .dom {
+      font-size: 1.4em;
+      font-weight: 600;
+      line-height: 1.35;
+      margin: 6px 0 4px
+    }
+
+    .rec .alt {
+      font-size: .85em;
+      opacity: .85;
+      line-height: 1.35
+    }
+
+    .rec .de {
+      margin-top: 6px;
+      font-size: .85em;
+      opacity: .85
+    }
+
+    /* validation states */
+    .row.miss {
+      outline: 1px solid #d33
+    }
+
+    .row input.miss {
+      border-color: #d33;
+      box-shadow: 0 0 0 1px #d33
+    }
+
+    .row input.inf {
+      border-color: #e6b800;
+      box-shadow: 0 0 0 1px #e6b800
+    }
+
+    .ihd {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 6px 2px;
+      font-size: 11px;
+      color: #d9a800
+    }
+
+    :root[data-theme="light"] .ihd {
+      color: #9a7400
+    }
+
+    .ihd label {
+      gap: 4px;
       font-size: 11px
     }
 
-    #info div {
+    .ihd input {
+      width: 14px;
+      height: 14px;
+      margin: 0
+    }
+
+    #info div,
+    #selInfo div {
       padding: 2px 0
     }
 
-    #info b {
+    #info b,
+    #selInfo b {
       color: var(--ink)
     }
 
@@ -362,41 +446,398 @@
         border-top: 1px solid var(--line)
       }
     }
+
+    .bar {
+      align-items: flex-start
+    }
+
+    .up {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px
+    }
+
+    .up .btn {
+      width: 170px;
+      justify-content: center
+    }
+
+    .up .btn span {
+      display: block;
+      width: 100%;
+      text-align: center;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap
+    }
+
+    .cap {
+      width: 170px;
+      text-align: center;
+      font-size: 10px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--mute)
+    }
+
+    .bar>h1 {
+      align-self: center
+    }
+
+    .dd {
+      position: relative
+    }
+
+    .dd summary {
+      list-style: none;
+      font: inherit;
+      color: var(--ink);
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 5px 10px;
+      cursor: pointer;
+      user-select: none
+    }
+
+    .dd summary::-webkit-details-marker {
+      display: none
+    }
+
+    .dd summary::after {
+      content: " ▾"
+    }
+
+    .dd[open] summary,
+    .dd summary:hover {
+      border-color: var(--accent)
+    }
+
+    .optp {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      z-index: 40;
+      min-width: 270px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, .3)
+    }
+
+    .optp.r {
+      left: auto;
+      right: 0
+    }
+
+    /* aligned option rows: label | control | value */
+    .optp label.g {
+      display: grid;
+      grid-template-columns: 110px 1fr 48px;
+      gap: 8px;
+      align-items: center
+    }
+
+    .optp label.g input[type=range] {
+      width: 100%
+    }
+
+    .optp label.g>input[type=number],
+    .optp label.g>select {
+      grid-column: 2 / 4;
+      justify-self: end
+    }
+
+    .optp label.g>span {
+      text-align: right;
+      font-variant-numeric: tabular-nums
+    }
+
+    /* display panel */
+    .drow {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: var(--mute);
+      font-size: 13px
+    }
+
+    .grp {
+      display: flex;
+      flex-direction: column;
+      gap: 6px
+    }
+
+    .optp input[type=radio],
+    .optp input[type=checkbox] {
+      accent-color: var(--accent)
+    }
+
+    /* light/dark switch */
+    .sw {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      width: 120px;
+      height: 30px;
+      padding: 0;
+      border-radius: 999px;
+      overflow: hidden
+    }
+
+    .sw span {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      color: var(--mute)
+    }
+
+    .sw::before {
+      content: "";
+      position: absolute;
+      top: 2px;
+      bottom: 2px;
+      left: 2px;
+      width: calc(50% - 2px);
+      border-radius: 999px;
+      background: var(--accent);
+      transition: transform .2s
+    }
+
+    :root[data-theme="dark"] .sw::before {
+      transform: translateX(100%)
+    }
+
+    :root[data-theme="dark"] .sw span:last-child {
+      color: #10151b
+    }
+
+    :root[data-theme="light"] .sw span:first-child {
+      color: #fff
+    }
+
+    .rt {
+      margin-left: auto;
+      display: flex;
+      gap: 8px
+    }
+
+    #reset {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      z-index: 5;
+      padding: 3px 8px;
+      font-family: monospace;
+      line-height: 1.2
+    }
+
+    #selbar {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      justify-content: space-between;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--line);
+      font-size: 12px;
+      color: var(--mute)
+    }
+
+    #selInfo {
+      flex: 1
+    }
+
+    #scroll {
+      flex: 1;
+      min-height: 0;
+      overflow: auto
+    }
+
+    input[type=range] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 18px;
+      background: transparent
+    }
+
+    input[type=range]::-webkit-slider-runnable-track {
+      height: 4px;
+      border-radius: 2px;
+      background: var(--mute)
+    }
+
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      margin-top: -6px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid var(--ink)
+    }
+
+    input[type=range]::-moz-range-track {
+      height: 4px;
+      border-radius: 2px;
+      background: var(--mute)
+    }
+
+    input[type=range]::-moz-range-thumb {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid var(--ink)
+    }
+
+    #ovl {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 2
+    }
+
+    input.tgl {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 40px;
+      height: 22px;
+      padding: 0;
+      border-radius: 999px;
+      background: var(--line);
+      border: 1px solid var(--mute);
+      position: relative;
+      cursor: pointer;
+      transition: background .2s
+    }
+
+    input.tgl::before {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--ink);
+      transition: transform .2s
+    }
+
+    input.tgl:checked {
+      background: var(--accent);
+      border-color: var(--accent)
+    }
+
+    input.tgl:checked::before {
+      transform: translateX(18px);
+      background: var(--bg)
+    }
+
+    .hint2 {
+      font-size: 11px;
+      line-height: 1.3;
+      color: var(--mute);
+      margin-top: -4px
+    }
+
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px 18px
+    }
+
+    .row .rec {
+      min-width: 0
+    }
+
+    .row .rec>div:not(.rh) {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis
+    }
   </style>
 </head>
 
 <body>
   <header>
-    <div class="hr">
-      <h1>Paint by Number Studio</h1><button id="reset">Reset view</button><button id="resetImg">Reset
-        images</button><button id="resetOpt">Reset options</button>
-    </div>
-    <div class="hr">
-      <label class="btn">1. Painted image<input type="file" id="fImg" accept="image/*"></label>
-      <label class="btn">2. Template<input type="file" id="fTpl" accept="image/*"></label>
-      <button id="redo" title="Discard manual number edits and re-read the template">Re-detect
-        numbers</button><label>Max # <input type="number" id="maxn" min="1" max="99" value="24"
-          style="width:58px;padding:4px"></label>
-      <label>Merge similar <input type="range" id="tol" min="0" max="40" value="6"><span id="tolv">6</span></label>
-      <label>Ignore specks <input type="range" id="min" min="0" max="20" value="20"><span id="minv">0.20%</span></label>
-      <label>Clean specks (px) <input type="range" id="clean" min="0" max="600" value="80"><span
-          id="cleanv">80</span></label>
-      <label>Show <select id="mode">
-          <option value="dim">Dim others</option>
-          <option value="mark" selected>Magenta</option>
-          <option value="paint">Painting</option>
-        </select></label>
-      <label><input type="checkbox" id="showNum"> Numbers</label>
-      <label>Paints/mix <select id="kmax">
-          <option>2</option>
-          <option selected>3</option>
-        </select></label>
-      <button id="clear">Clear selection</button>
+    <div class="hr bar">
+      <h1><img class="logo" src="assets/favicon-96x96.png" alt="">Paint by Number Studio</h1>
+      <div class="up">
+        <label class="btn" id="lImg"><span id="nImg">Upload</span><input type="file" id="fImg" accept="image/*"></label>
+        <span class="cap">Painted image</span>
+      </div>
+      <div class="up">
+        <label class="btn" id="lTpl"><span id="nTpl">Upload</span><input type="file" id="fTpl" accept="image/*"></label>
+        <span class="cap">Template</span>
+      </div>
+      <button id="resetImg">Clear Images</button>
+
+      <div class="rt">
+        <details id="disp" class="dd">
+          <summary>Display</summary>
+          <div class="optp r">
+            <div class="drow"><label for="optPaint" style="color:var(--ink);font-weight:600">Painting</label><input
+                type="checkbox" id="optPaint" class="tgl" checked></div>
+            <div class="hint2" id="paintHint"></div>
+            <label class="g">Highlight color
+              <select id="hlColor">
+                <option value="magenta" selected>Magenta</option>
+                <option value="cyan">Cyan</option>
+                <option value="lime">Lime Green</option>
+                <option value="none">None</option>
+              </select>
+            </label>
+            <label><input type="checkbox" id="dimSel"> Dim on Select</label>
+            <label><input type="checkbox" id="outSel"> Outline on select</label>
+            <label><input type="checkbox" id="showOut" checked> Outlines</label>
+            <label><input type="checkbox" id="showNum"> Numbers</label>
+            <div class="drow"><span>Theme</span>
+              <button id="theme" class="sw" role="switch" aria-checked="true"
+                title="Switch light/dark mode"><span>Light</span><span>Dark</span></button>
+            </div>
+            <button id="resetDisp">Restore Defaults</button>
+          </div>
+        </details>
+        <details id="opts" class="dd">
+          <summary>Options</summary>
+          <div class="optp r">
+            <label class="g">Max # <input type="number" id="maxn" min="1" max="99" value="24"
+                style="width:58px;padding:4px"></label>
+            <label class="g">Merge similar <input type="range" id="tol" min="0" max="40" value="6"><span
+                id="tolv">6</span></label>
+            <label class="g">Ignore specks <input type="range" id="min" min="0" max="20" value="20"><span
+                id="minv">0.20%</span></label>
+            <label class="g">Clean specks (px) <input type="range" id="clean" min="0" max="600" value="80"><span
+                id="cleanv">80</span></label>
+            <label class="g">Paints/mix <select id="kmax">
+                <option>2</option>
+                <option selected>3</option>
+              </select></label>
+            <label class="g">Mix units <select id="unit">
+                <option value="pct" selected>Percents</option>
+                <option value="parts">Parts</option>
+              </select></label>
+            <button id="redo" title="Discard manual number edits and re-read the template">Re-detect numbers</button>
+            <button id="resetOpt">Restore Defaults</button>
+          </div>
+        </details>
+      </div>
     </div>
   </header>
   <main>
     <div id="view">
+      <button id="reset" title="Reset view">[ ]</button>
       <div id="stage"><canvas id="cv"></canvas><canvas id="tcv"></canvas></div>
+      <canvas id="ovl"></canvas>
       <div id="hint">Load the painted image, then the template. Colors are numbered automatically from the
         template.<br>Wheel = zoom, drag = pan, click = select a color. Type a number to jump to it.</div>
     </div>
@@ -407,8 +848,16 @@
           <div class="fill" id="progFill"></div>
         </div>
       </div>
-      <div id="info">No image loaded.</div>
-      <div id="list"></div>
+      <div id="selbar">
+        <div id="selInfo">
+          <div>No color selected</div>
+        </div>
+        <button id="clear">Clear selection</button>
+      </div>
+      <div id="scroll">
+        <div id="info">No image loaded.</div>
+        <div id="list"></div>
+      </div>
     </aside>
   </main>
   <div id="fs"></div>
@@ -423,6 +872,28 @@
       var cv = $('cv'), ctx = cv.getContext('2d', { willReadFrequently: true }), tcv = $('tcv'), view = $('view'), stage = $('stage'), list = $('list');
       var W = 0, H = 0, orig = null, labels = null, clusters = [], sel = new Set(), img = null, tplImg = null, store = {}, skey = '', gen = 0, scale = 1, tx = 0, ty = 0, MAXD = 2400, curOrder = [], note = [];
       var regs = null, rset = new Set();
+      var root = document.documentElement;
+      function setTheme(t) {
+        root.dataset.theme = t;
+        $('theme').setAttribute('aria-checked', t === 'dark');
+        try { localStorage.setItem('pbn:theme', t) } catch (e) { }
+        if (orig) render()
+      }
+      var savedTheme = 'dark'; try { savedTheme = localStorage.getItem('pbn:theme') || 'dark' } catch (e) { }
+      setTheme(savedTheme === 'light' ? 'light' : 'dark');
+      $('theme').onclick = function () { setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark') };
+      var HINT0 = '<div>Upload the <b>Painted image</b> and the <b>Template</b> to begin.<br>Wheel = zoom, drag = pan, click = select a color. Type a number to jump to it.</div>';
+      function showPending() {
+        var msg = (!img && !tplImg) ? HINT0
+          : img ? '<div><b>Painted image loaded.</b><br>Upload the <b>Template</b> to continue.</div>'
+            : '<div><b>Template loaded.</b><br>Upload the <b>Painted image</b> to continue.</div>';
+        $('hint').innerHTML = msg; $('hint').style.display = '';
+        $('info').textContent = (!img && !tplImg) ? 'No image loaded.' : img ? 'Waiting for the template…' : 'Waiting for the painted image…';
+        $('prog').hidden = true; list.innerHTML = ''; $('selInfo').innerHTML = '<div>No color selected</div>'
+      }
+      showPending();
+      /* close the Options dropdown when clicking elsewhere */
+      document.addEventListener('mousedown', function (e) { ['opts', 'disp'].forEach(function (id) { var d = $(id); if (d.open && !d.contains(e.target)) d.open = false }) });
       var PAINTS = [["Titanium White", "#F5F5F2", 5], ["Mars Black", "#1C1C1C", 2], ["Cadmium Red Medium Hue", "#D9231E", 1], ["Cadmium Orange Hue", "#F25A1E", 1], ["Alizarin Crimson Hue", "#8A1C3C", 1.5], ["Prussian Blue Hue", "#14284B", 2.5], ["Lemon Yellow", "#F5E11C", 1], ["Cadmium Yellow", "#FFC20E", 1], ["Deep Yellow", "#F2A900", 1], ["Yellow Ochre", "#C68E17", .8], ["Orange Red", "#F0481E", 1], ["Vermilion", "#E34234", 1], ["Scarlet", "#E02525", 1], ["Crimson Red", "#B01030", 1.2], ["Magenta", "#C2185B", 1.5], ["Light Green", "#6DBE45", 1], ["Sap Green", "#3F6B2A", 1], ["Hooker’s Green", "#2F5D34", 1.5], ["Viridian", "#1B6B54", 1.5], ["Phthalo Green", "#0B5B45", 3], ["Sky Blue", "#6BB6E8", 1], ["Cerulean Blue", "#2A8FC4", 1], ["Cobalt Blue", "#2E5FA8", 1], ["Ultramarine Blue", "#1F2F8F", 1.5], ["Phthalo Blue", "#0D2B5E", 3], ["Pale Purple", "#B9A4D4", 1], ["Purple", "#6A3C93", 1.5], ["Burnt Sienna", "#7A3B1D", .8], ["Burnt Umber", "#3E2A1E", 1], ["Payne’s Grey", "#3A4452", 1.5], ["Lamp Black", "#1A1A1A", 2]];
       /* ---------- color math (same Kubelka-Munk idea as paint_mixer.py) ---------- */
       function s2l(c) { return c <= .04045 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4) }
@@ -466,12 +937,12 @@
       function d2(a, b) { var x = a.r - b.r, y = a.g - b.g, z = a.b - b.b; return x * x + y * y + z * z }
       /* ---------- loading ---------- */
       function loadImg(file, cb) { if (!file) return; var u = URL.createObjectURL(file), im = new Image(); im.onload = function () { cb(im, file); URL.revokeObjectURL(u) }; im.src = u }
-      $('fImg').onchange = function (e) { loadImg(e.target.files[0], function (im, f) { img = im; skey = 'pbn:' + f.name + ':' + im.naturalWidth; try { store = JSON.parse(localStorage.getItem(skey) || '{}') } catch (x) { store = {} } try { rset = new Set(JSON.parse(localStorage.getItem(skey + ':r') || '[]')) } catch (x) { rset = new Set() } analyze(true) }) };
-      $('fTpl').onchange = function (e) { loadImg(e.target.files[0], function (im) { tplImg = im; if (img) analyze(true) }) };
-      function drawTpl() { if (!W || !tplImg) return; tcv.width = W; tcv.height = H; var c = tcv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); c.imageSmoothingQuality = 'high'; c.drawImage(tplImg, 0, 0, W, H); tcv.style.display = $('showNum').checked ? 'block' : 'none' }
-      $('showNum').onchange = function () { tcv.style.display = $('showNum').checked && tplImg ? 'block' : 'none' };
+      $('fImg').onchange = function (e) { loadImg(e.target.files[0], function (im, f) { img = im; $('nImg').textContent = f.name; $('lImg').title = f.name; skey = 'pbn:' + f.name + ':' + im.naturalWidth; try { store = JSON.parse(localStorage.getItem(skey) || '{}') } catch (x) { store = {} } try { rset = new Set(JSON.parse(localStorage.getItem(skey + ':r') || '[]')) } catch (x) { rset = new Set() } analyze() }) };
+      $('fTpl').onchange = function (e) { loadImg(e.target.files[0], function (im, f) { tplImg = im; $('nTpl').textContent = f.name; $('lTpl').title = f.name; if (img) analyze() }) };
+      function drawTpl() { if (!W || !tplImg) return; tcv.width = W; tcv.height = H; var c = tcv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); c.imageSmoothingQuality = 'high'; c.drawImage(tplImg, 0, 0, W, H); tcv.style.display = 'none' }
+      $('showNum').onchange = $('showOut').onchange = function () { drawOverlay() };
       function analyze(fresh) {
-        if (!img) return; regs = null;
+        if (!img || !tplImg) { showPending(); return } regs = null;
         var s = Math.min(1, MAXD / Math.max(img.naturalWidth, img.naturalHeight));
         W = Math.round(img.naturalWidth * s); H = Math.round(img.naturalHeight * s); cv.width = W; cv.height = H;
         ctx.imageSmoothingEnabled = false; ctx.drawImage(img, 0, 0, W, H); orig = ctx.getImageData(0, 0, W, H);
@@ -530,7 +1001,7 @@
         var lut = new Uint16Array(clusters.length); order.forEach(function (o, i) { lut[o] = i });
         for (var i = 0; i < labels.length; i++)labels[i] = lut[labels[i]];
         clusters = order.map(function (o) { return clusters[o] }); sel.clear();
-        clusters.forEach(function (c) { c.hex = hexOf(c); var s = store[c.hex] || {}; c.num = s.n || 0; c.man = !!s.m; c.done = !!s.done })
+        clusters.forEach(function (c) { c.hex = hexOf(c); var s = store[c.hex] || {}; c.num = s.n || 0; c.man = !!s.m; c.done = !!s.done; c.inf = !!s.i; c.trust = !!s.t })
       }
       /* ---------- read the printed numbers from the template, using the painted regions as a guide ---------- */
       var FONT_T = null;
@@ -629,7 +1100,7 @@
           despeck(); votes = reindex(nv)
         }
         /* unique assignment: strongest (color, number) pairs first; each number and each color used once */
-        clusters.forEach(function (c) { if (reset) c.man = false; if (!c.man) c.num = 0 });
+        clusters.forEach(function (c) { if (reset) { c.man = false; c.trust = false } if (!c.man) { c.num = 0; c.inf = false } });
         var usedN = new Set(), doneC = new Set(), pairs = [];
         clusters.forEach(function (c, i) { if (c.man && c.num) { usedN.add(c.num); doneC.add(i) } });
         votes.forEach(function (vs, i) { for (var v in vs) pairs.push([vs[v], i, +v]) });
@@ -638,7 +1109,7 @@
         var lines = [], maxDet = 0, miss = []; clusters.forEach(function (c) { if (c.num > maxDet) maxDet = c.num });
         for (var v = 1; v <= maxDet; v++)if (!usedN.has(v)) miss.push(v);
         var un = clusters.filter(function (c) { return !c.num });
-        if (un.length === 1 && miss.length === 1) { un[0].num = miss[0]; lines.push('Inferred #' + miss[0] + ' for the one color with no readable number'); miss = []; un = [] }
+        if (un.length === 1 && miss.length === 1) { un[0].num = miss[0]; un[0].inf = true; un[0].trust = false; lines.push('Inferred #' + miss[0] + ' for the one color with no readable number'); miss = []; un = [] }
         lines.unshift('Auto-numbered ' + (clusters.length - un.length) + ' of ' + clusters.length + ' colors');
         if (miss.length) lines.push('Missing numbers: <b>' + miss.join(', ') + '</b> (they must exist, since #' + maxDet + ' was found)');
         if (un.length) lines.push(un.length + ' color' + (un.length > 1 ? 's' : '') + ' without a number' + (miss.length === un.length ? ': type the missing numbers in by hand' : ' (specks or outline lines?)'));
@@ -647,7 +1118,7 @@
         note = lines;
         save(); build(); render()
       }
-      function save() { store = {}; clusters.forEach(function (c) { if (c.num || c.done) store[c.hex] = { n: c.num, done: c.done, m: c.man ? 1 : 0 } }); try { localStorage.setItem(skey, JSON.stringify(store)) } catch (e) { } }
+      function save() { store = {}; clusters.forEach(function (c) { if (c.num || c.done) store[c.hex] = { n: c.num, done: c.done, m: c.man ? 1 : 0, i: c.inf ? 1 : 0, t: c.trust ? 1 : 0 } }); try { localStorage.setItem(skey, JSON.stringify(store)) } catch (e) { } }
       /* ---------- painting mode: per-region progress ---------- */
       function saveRegs() { try { localStorage.setItem(skey + ':r', JSON.stringify(Array.from(rset))) } catch (e) { } }
       function ensureRegions() {
@@ -688,28 +1159,183 @@
         var row = list.querySelector('.row[data-i="' + L + '"]'); if (row) { row.classList.toggle('done', all); row.children[0].checked = all }
         save(); saveRegs(); render()
       }
+      var HL = { magenta: [255, 0, 212], cyan: [0, 229, 255], lime: [118, 255, 0], none: null };
+      function hlRGB() { return HL[$('hlColor').value] }
+      function isPaint() { return $('optPaint').checked }
+      function syncMode() {
+        $('paintHint').textContent = isPaint()
+          ? 'On: only finished regions show color. Click a highlighted region to mark it painted.'
+          : 'Off: the whole painting is shown. Clicking a color just selects it.'
+      }
+      function updateCursor(e) {
+        var c = 'grab';
+        if (e && !drag && isPaint() && labels && view.contains(e.target)) {
+          var r = view.getBoundingClientRect(), x = Math.floor((e.clientX - r.left - tx) / scale), y = Math.floor((e.clientY - r.top - ty) / scale);
+          if (x >= 0 && y >= 0 && x < W && y < H && (!sel.size || sel.has(labels[y * W + x]))) c = 'pointer'
+        }
+        view.style.cursor = c
+      }
+      ['optPaint', 'hlColor', 'dimSel', 'outSel'].forEach(function (id) { $(id).onchange = function () { syncMode(); render(); updateCursor() } });
+      syncMode();
+      /* ---------- generated outlines + numbers (drawn on a viewport-sized overlay) ---------- */
+      var ovl = $('ovl'), octx = ovl.getContext('2d'), ovRaf = 0;
+      var numC = null, numT = 0;
+      function allNumbered() { return clusters.length > 0 && clusters.every(function (c) { return c.num > 0 }) }
+      /* edge list + best label spot per region; cached on regs, so it is rebuilt whenever regs = null */
+      function ensureGeo() {
+        var R = ensureRegions(); if (!R) return null; if (R.geo) return R.geo;
+        var n = W * H, x, y, p, cnt = 0, fl = new Uint8Array(n);
+        for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+          p = y * W + x; var f = 0;
+          if (x < W - 1 && labels[p + 1] !== labels[p]) f |= 1;
+          if (y < H - 1 && labels[p + W] !== labels[p]) f |= 2;
+          if (f) { fl[p] = f; cnt++ }
+        }
+        var ei = new Int32Array(cnt), et = new Uint8Array(cnt), k = 0;
+        for (p = 0; p < n; p++) if (fl[p]) { ei[k] = p; et[k++] = fl[p] }
+        /* distance to the nearest color boundary (3-4 chamfer), used to find the roomiest spot in each region */
+        var D = new Uint16Array(n), BIG = 60000;
+        for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+          p = y * W + x;
+          var b = fl[p] || (x > 0 && (fl[p - 1] & 1)) || (y > 0 && (fl[p - W] & 2)) || x === 0 || y === 0 || x === W - 1 || y === H - 1;
+          D[p] = b ? 0 : BIG
+        }
+        for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+          p = y * W + x; var v = D[p]; if (!v) continue;
+          if (x > 0 && D[p - 1] + 3 < v) v = D[p - 1] + 3;
+          if (y > 0) {
+            if (D[p - W] + 3 < v) v = D[p - W] + 3;
+            if (x > 0 && D[p - W - 1] + 4 < v) v = D[p - W - 1] + 4;
+            if (x < W - 1 && D[p - W + 1] + 4 < v) v = D[p - W + 1] + 4
+          }
+          D[p] = v
+        }
+        for (y = H - 1; y >= 0; y--) for (x = W - 1; x >= 0; x--) {
+          p = y * W + x; var v2 = D[p]; if (!v2) continue;
+          if (x < W - 1 && D[p + 1] + 3 < v2) v2 = D[p + 1] + 3;
+          if (y < H - 1) {
+            if (D[p + W] + 3 < v2) v2 = D[p + W] + 3;
+            if (x < W - 1 && D[p + W + 1] + 4 < v2) v2 = D[p + W + 1] + 4;
+            if (x > 0 && D[p + W - 1] + 4 < v2) v2 = D[p + W - 1] + 4
+          }
+          D[p] = v2
+        }
+        return R.geo = { ei: ei, et: et, D: D }
+      }
+      function drawOverlay() { if (ovRaf) return; ovRaf = requestAnimationFrame(function () { ovRaf = 0; paintOverlay() }) }
+      function placeNumbers(G, R) {
+        var vw = view.clientWidth, vh = view.clientHeight, out = [];
+        var x0 = Math.max(0, Math.floor(-tx / scale)), y0 = Math.max(0, Math.floor(-ty / scale));
+        var x1 = Math.min(W - 1, Math.ceil((vw - tx) / scale)), y1 = Math.min(H - 1, Math.ceil((vh - ty) / scale));
+        if (x1 < x0 || y1 < y0) return out;
+        var st = Math.max(1, Math.round(5 / scale)), cols = Math.floor((x1 - x0) / st) + 1, rows = Math.floor((y1 - y0) / st) + 1, n = cols * rows;
+        var rid = new Int32Array(n), rad = new Float32Array(n), seen = new Uint8Array(n), stack = new Int32Array(n), gx, gy, k;
+        for (gy = 0; gy < rows; gy++) for (gx = 0; gx < cols; gx++) {
+          k = gy * cols + gx; var px = x0 + gx * st, py = y0 + gy * st, p = py * W + px, sx = px * scale + tx, sy = py * scale + ty;
+          rid[k] = R.ro[p];
+          rad[k] = Math.min((G.D[p] / 3 + .5) * scale, sx, vw - sx, sy, vh - sy)
+        }
+        var GAP = 280, cell = st * scale;
+        for (var s0 = 0; s0 < n; s0++) {
+          if (seen[s0]) continue;
+          var rg = rid[s0], sp = 0, cells = [], nb; stack[sp++] = s0; seen[s0] = 1;
+          while (sp) {
+            var c0 = stack[--sp], cx = c0 % cols, cy = (c0 / cols) | 0; cells.push(c0);
+            if (cx > 0 && !seen[nb = c0 - 1] && rid[nb] === rg) { seen[nb] = 1; stack[sp++] = nb }
+            if (cx < cols - 1 && !seen[nb = c0 + 1] && rid[nb] === rg) { seen[nb] = 1; stack[sp++] = nb }
+            if (cy > 0 && !seen[nb = c0 - cols] && rid[nb] === rg) { seen[nb] = 1; stack[sp++] = nb }
+            if (cy < rows - 1 && !seen[nb = c0 + cols] && rid[nb] === rg) { seen[nb] = 1; stack[sp++] = nb }
+          }
+          var num = clusters[R.rl[rg]].num; if (!num) continue;
+          var nd = String(num).length, need = 10 * Math.sqrt(Math.pow(.6 * nd, 2) + 1) / 1.8, cand = [];
+          for (var m = 0; m < cells.length; m++) if (rad[cells[m]] >= need) cand.push(cells[m]);
+          if (!cand.length) continue;
+          cand.sort(function (a, b) { return rad[b] - rad[a] });
+          var multi = cells.length * cell * cell > 2 * GAP * GAP, placed = [];
+          for (var q = 0; q < cand.length; q++) {
+            k = cand[q];
+            if (placed.length && rad[k] < Math.max(need, 12)) break; /* extra copies need extra room */
+            var ix = x0 + (k % cols) * st, iy = y0 + ((k / cols) | 0) * st, sx2 = ix * scale + tx, sy2 = iy * scale + ty, far = true;
+            for (var z = 0; z < placed.length; z++) if (Math.hypot(placed[z][0] - sx2, placed[z][1] - sy2) < GAP) { far = false; break }
+            if (!far) continue;
+            placed.push([sx2, sy2]);
+            out.push({ x: ix + .5, y: iy + .5, ri: rad[k] / scale, nd: nd, t: String(num), L: R.rl[rg], r: rg });
+            if (!multi) break
+          }
+        }
+        return out
+      }
+      function paintOverlay() {
+        var dpr = window.devicePixelRatio || 1, cw = Math.round(view.clientWidth * dpr), ch = Math.round(view.clientHeight * dpr);
+        if (ovl.width !== cw || ovl.height !== ch) { ovl.width = cw; ovl.height = ch } else octx.clearRect(0, 0, cw, ch);
+        if (!labels) return;
+        var paint = isPaint(), hl = hlRGB(), fillSel = !!hl && !$('outSel').checked, any = sel.size > 0, ready = allNumbered();
+        var wantO = $('showOut').checked && ready, wantN = $('showNum').checked && ready, wantS = $('outSel').checked && !!hl && any;
+        if (!(wantO || wantN || wantS)) return;
+        var G = ensureGeo(); if (!G) return; var R = regs;
+        var dark = root.dataset.theme !== 'light', S = scale * dpr, TX = tx * dpr, TY = ty * dpr, blank = dark ? 34 : 250;
+        var on = new Uint8Array(clusters.length); sel.forEach(function (i) { on[i] = 1 });
+        if (wantO || wantS) {
+          var im = octx.createImageData(cw, ch), d = im.data, seg = Math.max(1, Math.ceil(S));
+          var put = function (x, y, c, a) { if (x < 0 || y < 0 || x >= cw || y >= ch) return; var o = (y * cw + x) * 4; d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = a };
+          var ok = function (q) { return on[labels[q]] === 1 && (!paint || !R.rd[R.ro[q]]) };
+          var draw = function (c, a, th, onlySel) {
+            var len = seg + th - 1, off = th >> 1;
+            for (var k = 0; k < G.ei.length; k++) {
+              var p = G.ei[k], f = G.et[k], px = p % W, py = (p / W) | 0, t, j;
+              if ((f & 1) && (!onlySel || ok(p) || ok(p + 1))) {
+                var vx = Math.floor((px + 1) * S + TX) - off, vy = Math.floor(py * S + TY) - off;
+                if (vx > -th && vx < cw && vy > -len && vy < ch) for (t = 0; t < th; t++) for (j = 0; j < len; j++) put(vx + t, vy + j, c, a)
+              }
+              if ((f & 2) && (!onlySel || ok(p) || ok(p + W))) {
+                var hx = Math.floor(px * S + TX) - off, hy = Math.floor((py + 1) * S + TY) - off;
+                if (hy > -th && hy < ch && hx > -len && hx < cw) for (t = 0; t < th; t++) for (j = 0; j < len; j++) put(hx + j, hy + t, c, a)
+              }
+            }
+          };
+          if (wantO) draw(dark ? [230, 230, 230] : [30, 30, 30], 230, Math.max(1, Math.round(dpr)), false);
+          if (wantS) draw(hl, 255, Math.max(2, Math.round(2 * dpr)), true);
+          octx.putImageData(im, 0, 0)
+        }
+        if (wantN) {
+          if (!numC || numC.R !== R) numC = { R: R, L: placeNumbers(G, R) };
+          var dimSel = $('dimSel').checked, hlL = hl ? .299 * hl[0] + .587 * hl[1] + .114 * hl[2] : 0;
+          octx.textAlign = 'center'; octx.textBaseline = 'middle';
+          numC.L.forEach(function (b) {
+            var hs = Math.min(1.8 * b.ri * scale / Math.sqrt(Math.pow(.6 * b.nd, 2) + 1), 18);
+            if (hs < 10) return; /* too small to read: appears once zoomed in */
+            var cx = b.x * scale + tx, cy = b.y * scale + ty;
+            if (cx < -20 || cy < -20 || cx > view.clientWidth + 20 || cy > view.clientHeight + 20) return;
+            var isOn = on[b.L] === 1, l;
+            if (paint && !R.rd[b.r]) l = (isOn && fillSel) ? hlL : blank;
+            else if (!paint && isOn && fillSel) l = hlL;
+            else { l = lum(clusters[b.L]); if (any && !isOn && dimSel) l = l * .3 + blank * .7 }
+            octx.font = 'bold ' + Math.round(hs * dpr) + 'px system-ui,Arial,sans-serif';
+            octx.fillStyle = l > 140 ? '#111' : '#fff';
+            octx.fillText(b.t, cx * dpr, cy * dpr)
+          })
+        }
+      }
       /* ---------- rendering ---------- */
       function render() {
         if (!orig) return; var o = ctx.createImageData(W, H), s = orig.data, p = o.data, n = W * H, any = sel.size > 0;
-        var dark = matchMedia('(prefers-color-scheme: dark)').matches, bg = dark ? 26 : 236, mode = $('mode').value, mark = mode === 'mark', paint = mode === 'paint', on = new Uint8Array(clusters.length); sel.forEach(function (i) { on[i] = 1 });
-        var R = paint ? ensureRegions() : null, blank = dark ? 34 : 250;
+        var dark = root.dataset.theme !== 'light', blank = dark ? 34 : 250, paint = isPaint(), hl = hlRGB(), fillSel = !!hl && !$('outSel').checked, dimSel = $('dimSel').checked, on = new Uint8Array(clusters.length); sel.forEach(function (i) { on[i] = 1 });
+        var R = paint ? ensureRegions() : null;
         for (var i = 0; i < n; i++) {
-          var q = i * 4, r = s[q], g = s[q + 1], b = s[q + 2];
+          var q = i * 4, r = s[q], g = s[q + 1], b = s[q + 2], hit = any && on[labels[i]] === 1;
           if (paint) {
-            var lb = labels[i];
-            if (R.rd[R.ro[i]]) { if (any && !on[lb]) { r = r * .3 + blank * .7; g = g * .3 + blank * .7; b = b * .3 + blank * .7 } }
-            else if (on[lb]) { r = 255; g = 0; b = 212 }
-            else { r = g = b = blank }
+            if (R.rd[R.ro[i]]) { if (any && !hit && dimSel) { r = r * .3 + blank * .7; g = g * .3 + blank * .7; b = b * .3 + blank * .7 } }
+            else if (hit && fillSel) { r = hl[0]; g = hl[1]; b = hl[2] }
+            else r = g = b = blank
           } else if (any) {
-            if (on[labels[i]]) { if (mark) { r = 255; g = 0; b = 212 } }
-            else if (!mark) { r = r * .18 + bg * .82; g = g * .18 + bg * .82; b = b * .18 + bg * .82 }
-            else { var l = .3 * r + .59 * g + .11 * b; r = g = b = l * .6 + bg * .4 }
+            if (hit) { if (fillSel) { r = hl[0]; g = hl[1]; b = hl[2] } }
+            else if (dimSel) { r = r * .3 + blank * .7; g = g * .3 + blank * .7; b = b * .3 + blank * .7 }
           }
           p[q] = r; p[q + 1] = g; p[q + 2] = b; p[q + 3] = 255
         }
         ctx.putImageData(o, 0, 0);
         document.querySelectorAll('.row').forEach(function (el) { el.classList.toggle('on', sel.has(+el.dataset.i)) });
-        var dn = clusters.filter(function (c) { return c.done }).length, L = ['<b>' + clusters.length + ' colors</b> · ' + W + '×' + H, dn + ' of ' + clusters.length + ' done'].concat(note);
+        var dn = clusters.filter(function (c) { return c.done }).length, L = ['<b>' + clusters.length + ' colors</b> · ' + W + '×' + H].concat(note), S = [];
         var totPx = W * H, donePx = 0;
         clusters.forEach(function (c) { if (c.done) donePx += c.count });
         var pct = totPx ? donePx / totPx * 100 : 0;
@@ -717,37 +1343,70 @@
         $('progFill').style.width = pct + '%';
         $('progPct').textContent = pct.toFixed(1) + '%';
         $('progTxt').textContent = dn + ' of ' + clusters.length + ' colors done';
-        if (sel.size) L.push('Selected: ' + Array.from(sel).map(function (i) { return clusters[i].num ? '#' + clusters[i].num : 'unnumbered' }).join(', '));
+        if (sel.size) S.push('Selected: ' + Array.from(sel).map(function (i) { return clusters[i].num ? '#' + clusters[i].num : 'unnumbered' }).join(', '));
         if (paint && sel.size) sel.forEach(function (i) {
           var t = 0, d = 0; for (var k = 0; k < R.rl.length; k++) if (R.rl[k] === i) { t++; if (R.rd[k]) d++ }
-          L.push((clusters[i].num ? '#' + clusters[i].num : 'Unnumbered') + ': <b>' + d + ' of ' + t + '</b> regions painted')
+          S.push((clusters[i].num ? '#' + clusters[i].num : 'Unnumbered') + ': <b>' + d + ' of ' + t + '</b> regions painted')
         });
-        $('info').innerHTML = L.map(function (x) { return '<div>' + x + '</div>' }).join('')
+        var row = function (x) { return '<div>' + x + '</div>' };
+        if (($('showOut').checked || $('showNum').checked) && !allNumbered()) L.push('<b>Outlines and numbers appear once every color has a number.</b>');
+        $('info').innerHTML = L.map(row).join('');
+        $('selInfo').innerHTML = (S.length ? S : ['No color selected']).map(row).join('')
+        numC = null; drawOverlay();
+      }
+      function unit() { return $('unit').value }
+      /* integer percents that always add up to 100 */
+      function pcts(parts) {
+        var tot = parts.reduce(function (a, b) { return a + b }, 0), raw = parts.map(function (p) { return 100 * p / tot }), fl = raw.map(Math.floor), left = 100 - fl.reduce(function (a, b) { return a + b }, 0);
+        raw.map(function (v, i) { return [v - fl[i], i] }).sort(function (a, b) { return b[0] - a[0] }).slice(0, left).forEach(function (x) { fl[x[1]]++ });
+        return fl
+      }
+      function mixLines(R, u) {
+        var pc = u === 'pct' ? pcts(R.parts) : null;
+        return R.idx.map(function (pi, j) { return (u === 'pct' ? pc[j] + '%' : R.parts[j] + (R.parts[j] > 1 ? ' parts' : ' part')) + ' ' + PAINTS[pi][0] })
+      }
+      function deLabel(d) { return d < 1 ? 'Exact match' : d < 2.5 ? 'Very close match' : d < 5 ? 'Close match' : d < 10 ? 'Moderate match' : 'Poor match' }
+      function ln(a) { return a.map(function (x) { return '<div title="' + x + '">' + x + '</div>' }).join('') }
+      /* collapsed card: hex + overall %, then only the dominant unit, one paint per line */
+      function recHTML(c) {
+        var h = '<div class="rh"><b>' + c.hex.toUpperCase() + '</b><span>' + (c.count / (W * H) * 100).toFixed(1) + '%</span></div>';
+        return c.rec ? h + ln(mixLines(c.rec, unit())) : h + '<small>mixing…</small>'
+      }
+      /* expanded view: dominant unit large on top, the other below, then prediction + Delta E */
+      function recFull(c) {
+        var h = '<div class="meta"><b>' + c.hex.toUpperCase() + '</b><span>' + (c.count / (W * H) * 100).toFixed(1) + '% of painting</span></div>';
+        if (!c.rec) return h + '<small>mixing…</small>';
+        var R = c.rec, u = unit(), ph = '#' + R.rgb.map(function (v) { return Math.round(l2s(v) * 255).toString(16).padStart(2, '0') }).join('');
+        return h + '<div class="dom">' + ln(mixLines(R, u)) + '</div><div class="alt">' + ln(mixLines(R, u === 'pct' ? 'parts' : 'pct')) + '</div>'
+          + '<div class="de meta"><span>Predicted ' + ph.toUpperCase() + '</span><span>ΔE ' + R.de.toFixed(1) + '</span><span>' + deLabel(R.de) + '</span></div>'
       }
       function build() {
         list.innerHTML = '';
         var ord = clusters.map(function (c, i) { return i }).sort(function (a, b) { var A = clusters[a].num || 999, B = clusters[b].num || 999; return A - B || clusters[b].count - clusters[a].count });
         curOrder = ord; var cn = {}; clusters.forEach(function (c) { if (c.num) cn[c.num] = (cn[c.num] || 0) + 1 });
         ord.forEach(function (i) {
-          var c = clusters[i], r = document.createElement('div'); r.className = 'row' + (c.done ? ' done' : ''); r.dataset.i = i;
-          r.innerHTML = '<input type="checkbox" title="Done painting this color"' + (c.done ? ' checked' : '') + '><span class="chip" style="background:' + c.hex + '"></span><input type="number" min="1" max="99" placeholder="#" class="' + (c.num && cn[c.num] > 1 ? 'dup' : '') + '" value="' + (c.num || '') + '" title="Paint-by-number number"><div class="rec" id="rec' + i + '">' + recHTML(c) + '</div>';
-          var cb = r.children[0], chip = r.children[1], nm = r.children[2];
+          var c = clusters[i], w = document.createElement('div'), r = document.createElement('div'), miss = !c.num, inferred = c.inf && !c.trust && !miss
+          w.className = 'cw';
+          if (inferred) {
+            var hd = document.createElement('div'); hd.className = 'ihd';
+            hd.innerHTML = '<span>Inferred</span><label><input type="checkbox"' + (c.trust ? ' checked' : '') + '> Trust</label>';
+            hd.querySelector('input').onchange = function () { c.trust = this.checked; c.man = this.checked; save(); build(); render() };
+            w.appendChild(hd)
+          }
+          r.className = 'row' + (c.done ? ' done' : '') + (miss ? ' miss' : ''); r.dataset.i = i;
+          var ncls = (c.num && cn[c.num] > 1 ? 'dup' : '') + (miss ? ' miss' : '') + (inferred ? ' inf' : '');
+          r.innerHTML = '<input type="checkbox" title="Done painting this color"' + (c.done ? ' checked' : '') + '>'
+            + '<div class="sc"><span class="chip" style="background:' + c.hex + '"></span><button class="xp" data-x="' + i + '" title="Expand">⤢</button></div>'
+            + '<input type="number" min="1" max="99" placeholder="#" class="' + ncls + '" value="' + (c.num || '') + '" title="Paint-by-number number">'
+            + '<div class="rec" id="rec' + i + '">' + recHTML(c) + '</div>';
+          var cb = r.children[0], nm = r.children[2];
           cb.onchange = function () { c.done = cb.checked; r.classList.toggle('done', c.done); setClusterRegions(i, c.done); save(); render() };
-          chip.onclick = function (e) { pick(i, e.shiftKey || e.ctrlKey || e.metaKey) };
-          nm.onchange = function () { c.num = Math.max(0, Math.min(99, +nm.value || 0)); c.man = true; save(); build(); render() };
-          list.appendChild(r)
+          nm.onchange = function () { c.num = Math.max(0, Math.min(99, +nm.value || 0)); c.man = true; c.inf = false; c.trust = false; save(); build(); render() };
+          /* clicking anywhere on the card selects it, except on the controls */
+          r.onclick = function (e) { if (e.target.closest('input,button,select')) return; pick(i, e.shiftKey || e.ctrlKey || e.metaKey) };
+          w.appendChild(r); list.appendChild(w)
         })
       }
-      function recHTML(c) {
-        var h = '<b>' + c.hex.toUpperCase() + '</b> · ' + (c.count / (W * H) * 100).toFixed(1) + '%';
-        if (!c.rec) return h + '<small>mixing…</small>' + xb(c);
-        var R = c.rec, tot = R.parts.reduce(function (a, b) { return a + b }, 0);
-        var parts = R.idx.map(function (pi, j) { return R.parts[j] + ' part' + (R.parts[j] > 1 ? 's' : '') + ' ' + PAINTS[pi][0] }).join(' + ');
-        var pct = R.idx.map(function (pi, j) { return Math.round(100 * R.parts[j] / tot) + '% ' + PAINTS[pi][0] }).join(', ');
-        var ph = '#' + R.rgb.map(function (v) { return Math.round(l2s(v) * 255).toString(16).padStart(2, '0') }).join('');
-        return h + '<br>' + parts + '<small>' + pct + '</small><small>predicted ' + ph.toUpperCase() + ' · ΔE ' + R.de.toFixed(1) + '</small>' + xb(c)
-      }
-      function xb(c) { return '<button class="xp" data-x="' + clusters.indexOf(c) + '">⤢ Expand</button>' }
       function mixAll() {
         var g = ++gen, i = 0, k = +$('kmax').value;
         (function step() {
@@ -757,34 +1416,47 @@
         })()
       }
       $('kmax').onchange = function () { clusters.forEach(function (c) { c.rec = null }); build(); mixAll() };
+      $('unit').onchange = function () {
+        clusters.forEach(function (c, i) { var el = $('rec' + i); if (el) el.innerHTML = recHTML(c) });
+        if (fs.style.display === 'flex') openFs(fsI)
+      };
       function pick(i, add) {
         if (add) { sel.has(i) ? sel.delete(i) : sel.add(i) } else if (sel.size === 1 && sel.has(i)) sel.clear(); else { sel.clear(); sel.add(i) }
         render(); var el = list.querySelector('.row.on'); if (el) el.scrollIntoView({ block: 'nearest' })
       }
       /* ---------- pan / zoom / click ---------- */
-      function applyT() { stage.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + scale + ')' }
+      function applyT() {
+        stage.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + scale + ')';
+        clearTimeout(numT); numT = setTimeout(function () { numC = null; drawOverlay() }, 100);
+        drawOverlay()
+      }
       function resetView() { if (!W) return; scale = Math.min(view.clientWidth / W, view.clientHeight / H); tx = (view.clientWidth - W * scale) / 2; ty = (view.clientHeight - H * scale) / 2; applyT() }
       var drag = null, moved = false;
-      view.onmousedown = function (e) { drag = { x: e.clientX - tx, y: e.clientY - ty }; moved = false; view.style.cursor = 'grabbing' };
-      addEventListener('mousemove', function (e) { if (!drag) return; if (Math.abs(e.clientX - tx - drag.x) > 3 || Math.abs(e.clientY - ty - drag.y) > 3) moved = true; tx = e.clientX - drag.x; ty = e.clientY - drag.y; applyT() });
+      view.onmousedown = function (e) { if (e.target.closest('#reset')) return; drag = { x: e.clientX - tx, y: e.clientY - ty }; moved = false };
+      addEventListener('mousemove', function (e) {
+        if (!drag) { updateCursor(e); return }
+        if (!moved) {
+          if (Math.hypot(e.clientX - tx - drag.x, e.clientY - ty - drag.y) < 5) return; /* still a click */
+          moved = true; view.style.cursor = 'grabbing'
+        }
+        tx = e.clientX - drag.x; ty = e.clientY - drag.y; applyT()
+      });
       addEventListener('mouseup', function (e) {
-        view.style.cursor = 'grab'; if (drag && !moved && labels && view.contains(e.target)) {
+        if (drag && !moved && labels && view.contains(e.target)) {
           var r = view.getBoundingClientRect(), x = Math.floor((e.clientX - r.left - tx) / scale), y = Math.floor((e.clientY - r.top - ty) / scale);
           if (x >= 0 && y >= 0 && x < W && y < H) {
             var lb = labels[y * W + x];
-            if ($('mode').value === 'paint' && sel.size) {
-              if (sel.has(lb)) toggleRegion(ensureRegions().ro[y * W + x]);
-              /* else: ignore clicks on other colors while painting */
-            }
+            if (isPaint() && sel.size) { if (sel.has(lb)) toggleRegion(ensureRegions().ro[y * W + x]) }
             else pick(lb, e.shiftKey || e.ctrlKey || e.metaKey)
           }
-        } drag = null
+        }
+        drag = null; updateCursor(e)
       });
       view.onwheel = function (e) {
         e.preventDefault(); var r = view.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, k = e.deltaY < 0 ? 1.2 : 1 / 1.2, ns = Math.min(Math.max(scale * k, .05), 40);
         tx = mx - (mx - tx) * ns / scale; ty = my - (my - ty) * ns / scale; scale = ns; applyT()
       };
-      $('reset').onclick = resetView; $('clear').onclick = function () { sel.clear(); render() }; $('mode').onchange = render;
+      $('reset').onclick = resetView; $('clear').onclick = function () { sel.clear(); render() };
       addEventListener('resize', resetView);
       /* type a number to jump to that color */
       var typed = '', tt = null;
@@ -800,9 +1472,9 @@
       /* ---------- big color view for comparing against a mixed swatch ---------- */
       var fs = $('fs'), fsI = -1;
       function openFs(i) {
-        fsI = i; var c = clusters[i], tc = lum(c) > 140 ? '#000' : '#fff', tmp = $('rec' + i).cloneNode(true), b = tmp.querySelector('.xp'); if (b) b.remove();
+        fsI = i; var c = clusters[i], tc = lum(c) > 140 ? '#000' : '#fff';
         fs.style.background = c.hex; fs.style.color = tc; fs.style.display = 'flex';
-        fs.innerHTML = '<div class="bar"><div class="txt"><div class="big">' + (c.num ? '#' + c.num : '–') + '</div><div class="rec">' + tmp.innerHTML + '</div></div><div><button id="fsP">◀ Prev</button> <button id="fsN">Next ▶</button> <button id="fsD">' + (c.done ? 'Mark not done' : 'Mark done') + '</button> <button id="fsX">Close (Esc)</button></div></div>';
+        fs.innerHTML = '<div class="bar"><div class="txt"><div class="big">' + (c.num ? '#' + c.num : '–') + '</div><div class="rec">' + recFull(c) + '</div></div><div><button id="fsP">◀ Prev</button> <button id="fsN">Next ▶</button> <button id="fsD">' + (c.done ? 'Mark not done' : 'Mark done') + '</button> <button id="fsX">Close (Esc)</button></div></div>';
         $('fsP').onclick = function () { stepFs(-1) }; $('fsN').onclick = function () { stepFs(1) }; $('fsX').onclick = closeFs;
         $('fsD').onclick = function () { c.done = !c.done; setClusterRegions(i, c.done); save(); build(); render(); openFs(i) }
       }
@@ -815,16 +1487,23 @@
       function ask(msg, label, yes) { $('dmsg').textContent = msg; $('dyes').textContent = label; dlg.style.display = 'grid'; $('dno').onclick = function () { dlg.style.display = 'none' }; $('dyes').onclick = function () { dlg.style.display = 'none'; yes() } }
       $('resetImg').onclick = function () {
         if (!img && !tplImg) return;
-        ask('Remove the painted image and the template from this page? Your numbers and done checkmarks stay saved in this browser for the next time you load the same image.', 'Yes, reset images', function () {
+        ask('Remove the painted image and the template from this page? Your numbers and done checkmarks stay saved in this browser for the next time you load the same image.', 'Yes, clear images', function () {
           gen++; closeFs(); img = null; tplImg = null; orig = null; labels = null; clusters = []; sel.clear(); W = 0; H = 0; note = []; curOrder = [];
           cv.width = 1; cv.height = 1; tcv.width = 1; tcv.height = 1; tcv.style.display = 'none'; stage.style.width = ''; stage.style.height = '';
-          $('fImg').value = ''; $('fTpl').value = ''; list.innerHTML = ''; $('hint').style.display = ''; $('info').textContent = 'No image loaded.'
+          $('fImg').value = ''; $('fTpl').value = ''; list.innerHTML = ''; showPending();
           $('prog').hidden = true;
+          $('nImg').textContent = 'Upload'; $('nTpl').textContent = 'Upload'; $('lImg').title = ''; $('lTpl').title = ''; $('selInfo').innerHTML = '<div>No color selected</div>';
+          drawOverlay();
         })
       };
       $('resetOpt').onclick = function () {
-        var d = { tol: 6, min: 20, clean: 80, maxn: 24, kmax: 3 }; for (var k in d) $(k).value = d[k];
-        $('mode').value = 'mark'; $('showNum').checked = false; tcv.style.display = 'none'; $('tolv').textContent = '6'; $('minv').textContent = '0.20%'; $('cleanv').textContent = '80'; if (img) analyze()
+        var d = { tol: 6, min: 20, clean: 80, maxn: 24, kmax: 3, unit: 'pct' }; for (var k in d) $(k).value = d[k];
+        $('tolv').textContent = '6'; $('minv').textContent = '0.20%'; $('cleanv').textContent = '80'; $('unit').onchange(); if (img) analyze()
+      };
+      $('resetDisp').onclick = function () {
+        $('optPaint').checked = true; $('hlColor').value = 'magenta'; $('dimSel').checked = false; $('outSel').checked = false;
+        $('showOut').checked = true; $('showNum').checked = false;
+        setTheme('dark'); syncMode(); if (orig) render(); drawOverlay()
       };
       ['tol', 'min', 'clean'].forEach(function (id) {
         var el = $(id);
